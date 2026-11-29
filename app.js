@@ -684,19 +684,42 @@ function daCondivisione({ title = '', text = '' }) {
 /* ================= Impostazioni ================= */
 
 function vistaImpostazioni() {
+  const collegato = cfg.puoModificare;
+  const auto = repoDaIndirizzo();
+  const campi = `
+      <label>Token <small>resta salvato solo su questo telefono</small>
+        <input name="token" type="password" value="${esc(cfg.token)}" autocomplete="off" placeholder="github_pat_…"></label>
+      <details class="avanzate" ${!auto.owner ? 'open' : ''}>
+        <summary>Utente e repository</summary>
+        <label>Utente GitHub<input name="owner" value="${esc(cfg.owner)}" autocapitalize="off" autocomplete="off"></label>
+        <label>Nome della repository<input name="repo" value="${esc(cfg.repo)}" autocapitalize="off" autocomplete="off"></label>
+      </details>
+      <button class="bottone" type="submit">Salva e prova il collegamento</button>`;
+
   app.innerHTML = `
     ${barra(indietro())}
     <h2 class="titolo-pagina">Impostazioni</h2>
+    ${collegato ? `
+    <section class="riquadro collegato">
+      <span class="spunta-ok">${ICO.spunta}</span>
+      <div>
+        <h3>Collegato</h3>
+        <p class="piccolo">Puoi aggiungere, modificare e importare ricette da questo telefono.</p>
+      </div>
+    </section>
+    <details class="riquadro avanzate esterno">
+      <summary>Cambia il collegamento</summary>
+      <p class="piccolo">Serve solo se il token è scaduto o va sostituito.</p>
+      <form id="conn" class="modulo">${campi}
+        <button class="bottone pericolo" type="button" id="esci">Togli il token da questo telefono</button>
+      </form>
+    </details>` : `
     <form id="conn" class="riquadro modulo">
       <h3>Collegamento a GitHub</h3>
-      <label>Utente GitHub<input name="owner" value="${esc(cfg.owner)}" autocapitalize="off"></label>
-      <label>Nome della repository<input name="repo" value="${esc(cfg.repo)}" autocapitalize="off"></label>
-      <label>Token <small>resta salvato solo su questo telefono</small>
-        <input name="token" type="password" value="${esc(cfg.token)}" autocomplete="off" placeholder="github_pat_…"></label>
-      <button class="bottone" type="submit">Salva e prova il collegamento</button>
-      ${cfg.token ? '<button class="bottone secondario" type="button" id="esci">Togli il token da questo telefono</button>' : ''}
-    </form>
-    ${cfg.puoModificare ? `
+      <p class="piccolo">Incolla il token per poter aggiungere e modificare le ricette.</p>
+      ${campi}
+    </form>`}
+    ${collegato ? `
     <form id="cat" class="riquadro modulo">
       <h3>Categorie</h3>
       <label>Una per riga<textarea name="categorie" rows="9">${esc(db.categorie.join('\n'))}</textarea></label>
@@ -715,7 +738,10 @@ function vistaImpostazioni() {
     });
   };
   const esci = $('#esci');
-  if (esci) esci.onclick = () => { ls('token', null); toast('Token tolto'); vistaImpostazioni(); };
+  if (esci) esci.onclick = () => {
+    if (!confirm('Togliere il token? Da questo telefono non si potranno più aggiungere ricette finché non lo reinserisci.')) return;
+    ls('token', null); toast('Token tolto'); vistaImpostazioni();
+  };
 
   const cat = $('#cat');
   if (cat) cat.onsubmit = e => {

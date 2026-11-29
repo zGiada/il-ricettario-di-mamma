@@ -311,3 +311,22 @@ select {
 }
 .tag a:active { transform: scale(.95); }
 .tag { gap: 8px; }
+
+/* ---------- Impostazioni ---------- */
+.collegato { display: flex; align-items: flex-start; gap: 14px; }
+.collegato h3 { margin: 2px 0 2px; }
+.collegato .piccolo { margin: 0; }
+.spunta-ok { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #E1ECDF; color: #33543A; }
+.spunta-ok .ico { width: 22px; height: 22px; stroke-width: 2.5; }
+.avanzate summary {
+  cursor: pointer; font-weight: 600; color: var(--profondo); list-style: none;
+  display: flex; align-items: center; justify-content: space-between; min-height: 32px;
+}
+.avanzate summary::-webkit-details-marker { display: none; }
+.avanzate summary::after { content: "+"; font-size: 1.4rem; line-height: 1; }
+.avanzate[open] summary::after { content: "−"; }
+.avanzate[open] > summary { margin-bottom: 12px; }
+.modulo .avanzate { display: grid; gap: 16px; }
+.modulo .avanzate[open] { gap: 16px; }
+.esterno > .piccolo { margin-top: 0; }
+.modulo details.avanzate > label { margin-bottom: 14px; }
