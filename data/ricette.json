@@ -50,32 +50,6 @@
       "creata": "2026-11-29T15:00:00.284Z",
       "origine": "link",
       "modificata": "2026-11-29T15:00:14.334Z"
-    },
-    {
-      "id": "mx1yvlqohfeg",
-      "titolo": "Screenshot in attesa di trascrizione",
-      "categoria": "",
-      "tag": [],
-      "fonte": "",
-      "immagine": "data/immagini/mx1yvlqohfeg.jpg",
-      "tempo": "",
-      "porzioni": "",
-      "ingredienti": "",
-      "procedimento": "",
-      "note": "⏳ Trascrizione in attesa: il servizio era occupato, riprovo da sola alla prossima importazione.",
-      "stato": "da-catalogare",
-      "voto": 0,
-      "ideale": false,
-      "baseId": null,
-      "creata": "2026-11-29T14:58:52.000Z",
-      "origine": "telegram-screenshot",
-      "trascrizione": {
-        "immagini": [
-          "data/immagini/mx1yvlqohfeg.jpg"
-        ],
-        "testo": "",
-        "tentativi": 1
-      }
     }
   ]
 }
