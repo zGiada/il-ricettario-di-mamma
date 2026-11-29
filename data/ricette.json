@@ -29,7 +29,8 @@
       "id": "mx1xy69m96gs",
       "origine": "telegram",
       "creata": "2026-11-29T14:34:53.000Z",
-      "modificata": "2026-11-29T14:36:13.104Z"
+      "modificata": "2026-11-29T14:36:13.104Z",
+      "preferita": false
     },
     {
       "titolo": "Pollo al limone cremoso",
@@ -49,7 +50,8 @@
       "id": "mx1ytpa8nc7c",
       "creata": "2026-11-29T15:00:00.284Z",
       "origine": "link",
-      "modificata": "2026-11-29T15:00:14.334Z"
+      "modificata": "2026-11-29T15:00:14.334Z",
+      "preferita": false
     },
     {
       "titolo": "Cioccolata calda",
@@ -73,7 +75,8 @@
       "id": "mx1z703etalp",
       "creata": "2026-11-29T15:07:24.000Z",
       "origine": "telegram-screenshot",
-      "modificata": "2026-11-29T15:10:19.987Z"
+      "modificata": "2026-11-29T15:10:19.987Z",
+      "preferita": false
     },
     {
       "titolo": "Mugcake in 1 minuto",
@@ -99,10 +102,10 @@
       "id": "mx1zba8picpu",
       "creata": "2026-11-29T15:13:05.000Z",
       "origine": "telegram-screenshot",
-      "modificata": "2026-11-29T15:13:38.214Z"
+      "modificata": "2026-11-29T15:13:38.214Z",
+      "preferita": false
     },
     {
-      "id": "mx20x7qjcyc8",
       "titolo": "Tigelle allo yogurt senza grassi",
       "categoria": "Pane e lievitati",
       "tag": [],
@@ -117,11 +120,12 @@
       "voto": 0,
       "ideale": false,
       "baseId": null,
+      "id": "mx20x7qjcyc8",
       "creata": "2026-11-29T15:57:12.000Z",
-      "origine": "telegram"
+      "origine": "telegram",
+      "preferita": false
     },
     {
-      "id": "mx20x9fqtrs8",
       "titolo": "Tigelle in padella allo yogurt greco: la Ricetta facile e veloce",
       "categoria": "Antipasti",
       "tag": [],
@@ -136,11 +140,12 @@
       "voto": 0,
       "ideale": false,
       "baseId": null,
+      "id": "mx20x9fqtrs8",
       "creata": "2026-11-29T15:57:22.000Z",
-      "origine": "telegram"
+      "origine": "telegram",
+      "preferita": false
     },
     {
-      "id": "mx20xaj60ksf",
       "titolo": "Ricette veloci e semplici da realizzare. Ricette per bambini - RicettaSprint.it",
       "categoria": "",
       "tag": [],
@@ -155,11 +160,12 @@
       "voto": 0,
       "ideale": false,
       "baseId": null,
+      "id": "mx20xaj60ksf",
       "creata": "2026-11-29T15:57:32.000Z",
-      "origine": "telegram"
+      "origine": "telegram",
+      "preferita": false
     },
     {
-      "id": "mx20xc5jejgd",
       "titolo": "Crackers di pasta brisè fatta in casa",
       "categoria": "Antipasti",
       "tag": [
@@ -180,11 +186,12 @@
       "voto": 0,
       "ideale": false,
       "baseId": null,
+      "id": "mx20xc5jejgd",
       "creata": "2026-11-29T15:57:32.000Z",
-      "origine": "telegram"
+      "origine": "telegram",
+      "preferita": false
     },
     {
-      "id": "mx20xea61s90",
       "titolo": "Crackers di pasta brisè fatta in casa",
       "categoria": "Antipasti",
       "tag": [
@@ -205,11 +212,12 @@
       "voto": 0,
       "ideale": false,
       "baseId": null,
+      "id": "mx20xea61s90",
       "creata": "2026-11-29T15:57:32.000Z",
-      "origine": "telegram"
+      "origine": "telegram",
+      "preferita": false
     },
     {
-      "id": "mx20xi7re7of",
       "titolo": "Cornetti senza lievitazione",
       "categoria": "Pane e lievitati",
       "tag": [
@@ -226,15 +234,17 @@
       "ingredienti": "300 g di farina 0/00\n160 g di acqua\n20 ml di olio evo\n8 g di sale\n8 g di lievito istantaneo per preparazioni salate",
       "procedimento": "Mescolate tutti gli ingredienti in una ciotola.\nFormate un panetto e stendetelo.\nTagliate ricavando dei triangolini e formate i vostri cornetti.\nSpennellate con latte e cuocete in forno a 200 gradi per 15 minuti circa.\nServite con ciò che preferite.",
       "note": "✨ Trascritta in automatico: controlla che quantità e passaggi siano giusti.\n\nIdeali per un aperitivo o un'alternativa al pane.",
-      "stato": "da-catalogare",
+      "stato": "catalogata",
       "voto": 0,
       "ideale": false,
       "baseId": null,
+      "id": "mx20xi7re7of",
       "creata": "2026-11-29T15:57:41.000Z",
-      "origine": "telegram-screenshot"
+      "origine": "telegram-screenshot",
+      "preferita": false,
+      "modificata": "2026-11-29T15:59:23.047Z"
     },
     {
-      "id": "mx20xkhvmqyq",
       "titolo": "Pangoccioli in Friggitrice ad Aria",
       "categoria": "Dolci",
       "tag": [
@@ -254,8 +264,10 @@
       "voto": 0,
       "ideale": false,
       "baseId": null,
+      "id": "mx20xkhvmqyq",
       "creata": "2026-11-29T15:58:13.000Z",
-      "origine": "telegram-screenshot"
+      "origine": "telegram-screenshot",
+      "preferita": false
     }
   ]
 }
