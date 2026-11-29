@@ -1,15 +1,26 @@
 name: Importa da Telegram
+run-name: "${{ inputs.link && 'Importa link' || 'Importa da Telegram' }} ${{ inputs.richiesta }}"
 
 on:
   schedule:
     - cron: '17 * * * *'   # ogni ora (Telegram conserva i messaggi non letti solo 24 ore)
-  workflow_dispatch:        # avvio manuale (anche dal pulsante "Importa ora" nell'app)
+  workflow_dispatch:        # avvio manuale, anche dai pulsanti dell'app
+    inputs:
+      link:
+        description: 'Link di una ricetta da importare (vuoto = leggi Telegram)'
+        required: false
+        default: ''
+      richiesta:
+        description: 'Identificativo usato dall’app (lascia vuoto)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
 
 concurrency:
-  group: importa-telegram
+  # Le importazioni da Telegram si mettono in fila; ogni link importato dall'app va per conto suo
+  group: ${{ inputs.link && format('link-{0}', github.run_id) || 'importa-telegram' }}
   cancel-in-progress: false
 
 jobs:
@@ -20,12 +31,16 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Importa i nuovi messaggi
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          LINK_DA_IMPORTARE: ${{ inputs.link }}
+          ID_RICHIESTA: ${{ inputs.richiesta }}
         run: |
           git config user.name "ricette-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -40,7 +55,8 @@ jobs:
               exit 0
             fi
             git add -A data
-            git commit -m "Ricette importate da Telegram"
+            if [ -n "$LINK_DA_IMPORTARE" ]; then msg="Ricetta importata da link"; else msg="Ricette importate da Telegram"; fi
+            git commit -qm "$msg"
             if git push origin "HEAD:$GITHUB_REF_NAME"; then exit 0; fi
             echo "Push rifiutato, riprovo…"
             sleep 5

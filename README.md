@@ -8,8 +8,9 @@ Gira gratis su **GitHub Pages**, salva i dati nella repo (`data/ricette.json`) e
 - Lista con ricerca (per nome, ingrediente, etichetta), filtri per **categoria** e **stato** (da catalogare, da provare, provata, preferita)
 - Scheda ricetta: foto, ingredienti, procedimento, tempi, note, voto, link all'originale
 - **Versione ideale ⭐** e **varianti** collegate a una ricetta base
-- **Telegram → app**: ogni ora una GitHub Action legge i nuovi messaggi del gruppo. Con un link prova a estrarre titolo, foto, ingredienti e procedimento dal sito; con una foto la salva. Tutto arriva in "Da catalogare", dove basta un tocco per scegliere la categoria.
-- **Condividi → Ricette** (Android): da Chrome o Telegram, "Condividi" → "Ricette" apre una nuova ricetta già compilata con il link
+- **Telegram → app**: ogni ora una GitHub Action legge i nuovi messaggi del gruppo, e il pulsante **⬇ Telegram** in alto lo fa subito. Con un link estrae titolo, foto, ingredienti e procedimento dal sito; con uno **screenshot** lo trascrive in una ricetta vera (con Gemini, vedi sotto). Tutto arriva in "Da catalogare", con la categoria già suggerita.
+- **+ Aggiungi**: incolli il link di una ricetta e viene letta e aggiunta in automatico (circa un minuto), oppure la scrivi a mano
+- **Condividi → Ricette** (Android): da Chrome o Telegram, "Condividi" → "Ricette" apre l'aggiunta da link già compilata
 - Si installa sul telefono come un'app e si apre anche offline (in sola lettura)
 
 ## Configurazione (una volta sola, circa 15 minuti)
@@ -39,7 +40,16 @@ Il token resta salvato **solo su quel telefono**, mai nella repo. Non metterlo m
    - `TELEGRAM_CHAT_ID` (facoltativo) = l'id del gruppo, se vuoi che legga solo da lì
 5. Tab **Actions** → abilita i workflow se richiesto → *Importa da Telegram* → **Run workflow** per provarlo subito.
 
-### 4. Sul telefono (Android)
+### 4. Trascrizione degli screenshot con Gemini (facoltativa, gratuita)
+1. Vai su <https://aistudio.google.com/apikey> con un account Google → **Create API key** → copia la chiave.
+2. Nella repo: **Settings → Secrets and variables → Actions → New repository secret** → Name `GEMINI_API_KEY`, Secret = la chiave.
+3. Fatto. Da ora gli screenshot (anche più di uno insieme) e i link senza dati strutturati, come i post Instagram, vengono trascritti in titolo, ingredienti, procedimento e categoria. Le ricette trascritte hanno una nota "✨ Trascritta in automatico" per ricordare di controllarle.
+
+Senza la chiave tutto funziona lo stesso, ma gli screenshot vengono salvati come foto.
+
+Il modello usato è `gemini-flash-latest`. Per cambiarlo crea una *variable* (non un secret) `GEMINI_MODEL` nella stessa pagina. Con il piano gratuito Google può usare i contenuti inviati per migliorare i suoi servizi: per delle ricette di solito non è un problema.
+
+### 5. Sul telefono (Android)
 Apri il sito con Chrome → menu ⋮ → **Installa app** (oppure *Aggiungi a schermata Home*).
 
 ## Come funziona
@@ -50,8 +60,8 @@ manifest.webmanifest, sw.js      installazione come app, condivisione, uso offli
 data/ricette.json                tutte le ricette e le categorie
 data/immagini/                   foto arrivate da Telegram
 data/telegram-stato.json         fino a quale messaggio Telegram è già stato letto
-scripts/                         importazione da Telegram (eseguita dalla Action)
-.github/workflows/telegram.yml   Action oraria di importazione
+scripts/                         importazione da Telegram e da link, trascrizione con Gemini
+.github/workflows/telegram.yml   Action di importazione (ogni ora e su richiesta dall'app)
 ```
 
 - Ogni salvataggio dall'app è un commit su `data/ricette.json`: c'è lo storico completo di tutte le modifiche e si può sempre tornare indietro.
@@ -63,7 +73,8 @@ scripts/                         importazione da Telegram (eseguita dalla Action
 - **Le ricette sono pubbliche**: con il piano gratuito la repo deve essere pubblica per usare Pages, quindi chiunque abbia il link può leggerle (ma non modificarle).
 - **Telegram conserva i messaggi non letti dal bot per 24 ore**: l'Action gira ogni ora, quindi va bene. Se resta ferma per più di un giorno, i messaggi di quel periodo vanno girati di nuovo nel gruppo.
 - **GitHub sospende le Action programmate dopo 60 giorni senza attività** nella repo. Se succede arriva un'email: basta riattivarle dal tab Actions.
-- Alcuni siti (Instagram, Facebook, TikTok) non lasciano leggere la ricetta: in quel caso viene salvato il link con il testo del messaggio, e i dettagli si completano a mano.
+- Alcuni siti (Instagram, Facebook, TikTok) mostrano poco testo a chi non ha fatto l'accesso: con Gemini viene letto quello che c'è (spesso la didascalia del post), altrimenti resta il link con il testo del messaggio e i dettagli si completano a mano.
+- I pulsanti "⬇ Telegram" e "Aggiungi dal link" richiedono che il token abbia anche il permesso **Actions: Read and write**.
 
 ## Struttura di una ricetta
 

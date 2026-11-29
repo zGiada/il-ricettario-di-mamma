@@ -114,6 +114,15 @@ export function estraiRicetta(html, urlPagina) {
     });
     break;
   }
+  // Testo leggibile della pagina (serve all'AI quando il sito non ha i dati strutturati)
+  const descrizione = meta(html, 'og:description') || meta(html, 'description');
+  const corpo = decodificaEntita(html
+    .replace(/<(script|style|noscript|svg|nav|header|footer|form|iframe)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<br\s*\/?>|<\/(p|li|h\d|div|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' '))
+    .replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+  out.testoPagina = [descrizione, corpo].filter(Boolean).join('\n\n').slice(0, 30000);
+
   out.titolo ||= meta(html, 'og:title') || pulisci(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]);
   out.immagine ||= assoluto(meta(html, 'og:image'), urlPagina);
   return out;

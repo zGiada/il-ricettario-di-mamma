@@ -138,3 +138,12 @@ h3 { font-size: 1.15rem; margin: 28px 0 8px; }
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast.errore { background: var(--pericolo); }
+
+/* Importazione */
+.pill-btn {
+  height: 44px; padding: 0 16px; border-radius: 999px; border: 0;
+  background: var(--accento); color: #fff; font: inherit; font-size: .95rem; font-weight: 600; cursor: pointer;
+}
+.pill-btn:disabled { opacity: .75; }
+.oppure { text-align: center; color: var(--tenue); margin: 24px 0 0; }
+.stato-import { min-height: 1.5em; margin: 0; text-align: center; color: var(--tenue); font-size: .95rem; }

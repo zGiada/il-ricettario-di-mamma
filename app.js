@@ -178,6 +178,53 @@ async function conAttesa(btn, fn) {
   finally { btn.disabled = false; btn.textContent = testo; }
 }
 
+function normalizzaUrl(u) {
+  try {
+    const url = new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`);
+    url.hash = '';
+    for (const k of [...url.searchParams.keys()]) {
+      if (/^(utm_|fbclid|gclid|igsh|si$|ref$|mibextid)/i.test(k)) url.searchParams.delete(k);
+    }
+    url.hostname = url.hostname.toLowerCase();
+    return url.href.replace(/\/$/, '');
+  } catch { return ''; }
+}
+
+const attendi = ms => new Promise(r => setTimeout(r, ms));
+
+/**
+ * Avvia la GitHub Action di importazione (da Telegram, oppure di un singolo link),
+ * aspetta che finisca e ricarica le ricette. `avanzamento(testo)` riceve messaggi da mostrare.
+ */
+async function avviaImportazione({ link = '', richiesta = nuovoId() } = {}, avanzamento = () => {}) {
+  const elenco = async () => (await gh(`/actions/workflows/${WORKFLOW}/runs?event=workflow_dispatch&per_page=20`)).workflow_runs || [];
+  let primaDi;
+  try { primaDi = new Set((await elenco()).map(r => r.id)); }
+  catch (e) { if (e.status === 403 || e.status === 404) throw new Error('Al token manca il permesso "Actions: Read and write"'); throw e; }
+
+  const info = await gh('');
+  await gh(`/actions/workflows/${WORKFLOW}/dispatches`, {
+    method: 'POST',
+    body: JSON.stringify({ ref: info.default_branch, inputs: link ? { link, richiesta } : { richiesta } }),
+  });
+  avanzamento('Avviata, aspetto GitHub…');
+
+  const inizio = Date.now();
+  let run = null;
+  while (Date.now() - inizio < 5 * 60 * 1000) {
+    await attendi(4000);
+    try {
+      run = (await elenco()).find(r => !primaDi.has(r.id) && (r.display_title || r.name || '').includes(richiesta)) || null;
+    } catch { /* rete instabile: riprovo */ }
+    if (run?.status === 'completed') break;
+    if (run) avanzamento(link ? 'Sto leggendo la ricetta…' : 'Sto controllando il gruppo Telegram…');
+  }
+  if (run?.status !== 'completed') throw new Error('Ci sta mettendo più del solito: premi ↻ tra qualche minuto');
+  if (run.conclusion === 'failure') throw new Error('Qualcosa non ha funzionato: guarda il tab Actions su GitHub');
+  await carica();
+  return run;
+}
+
 const titoloOrdine = (a, b) => (a.titolo || '').localeCompare(b.titolo || '', 'it', { sensitivity: 'base' });
 
 /* ================= Lista ================= */
@@ -218,7 +265,9 @@ function vistaLista() {
   app.innerHTML = `
     <header class="top">
       <h1>Le ricette</h1>
-      <button class="icon-btn" id="aggiorna" aria-label="Aggiorna">↻</button>
+      ${cfg.puoModificare
+        ? '<button class="pill-btn" id="importa">⬇ Telegram</button>'
+        : '<button class="icon-btn" id="aggiorna" aria-label="Aggiorna">↻</button>'}
       <a class="icon-btn" href="#/impostazioni" aria-label="Impostazioni">⚙</a>
     </header>
     ${!cfg.puoModificare ? '<p class="avviso">Solo consultazione. Per aggiungere ricette inserisci il token in <a href="#/impostazioni">Impostazioni</a>.</p>' : ''}
@@ -231,7 +280,7 @@ function vistaLista() {
       ? `<button class="banner" data-stato-vai>📥 ${daCat} ricett${daCat === 1 ? 'a' : 'e'} da catalogare</button>` : ''}
     <p class="conteggio" id="conteggio"></p>
     <ul class="cards" id="lista"></ul>
-    ${cfg.puoModificare ? '<a class="fab" href="#/nuova" aria-label="Nuova ricetta">+</a>' : ''}`;
+    ${cfg.puoModificare ? '<a class="fab" href="#/aggiungi" aria-label="Aggiungi ricetta">+</a>' : ''}`;
 
   aggiornaLista();
   $('#q').addEventListener('input', e => { filtro.q = e.target.value; aggiornaLista(); });
@@ -239,7 +288,30 @@ function vistaLista() {
   $$('[data-stato]').forEach(b => b.onclick = () => { filtro.stato = b.dataset.stato; vistaLista(); });
   const vai = $('[data-stato-vai]');
   if (vai) vai.onclick = () => { filtro.stato = 'da-catalogare'; filtro.categoria = ''; vistaLista(); };
-  $('#aggiorna').onclick = async e => { await conAttesa(e.currentTarget, carica); vistaLista(); };
+  const agg = $('#aggiorna');
+  if (agg) agg.onclick = async () => { await conAttesa(agg, carica); vistaLista(); };
+  const imp = $('#importa');
+  if (imp) imp.onclick = () => importaDaTelegram(imp);
+}
+
+let importazioneInCorso = false;
+async function importaDaTelegram(btn) {
+  if (importazioneInCorso) return toast('Sto già importando, un attimo…');
+  importazioneInCorso = true;
+  const prima = new Set(db.ricette.map(r => r.id));
+  btn.disabled = true;
+  btn.textContent = '⏳ Importo…';
+  toast('Controllo il gruppo Telegram: ci vuole circa un minuto');
+  try {
+    await avviaImportazione({}, () => {});
+    const nuove = db.ricette.filter(r => !prima.has(r.id)).length;
+    toast(nuove ? `📥 ${nuove} nuov${nuove === 1 ? 'a ricetta' : 'e ricette'} da catalogare` : 'Nessuna ricetta nuova nel gruppo');
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    importazioneInCorso = false;
+    if (!location.hash || location.hash === '#/') vistaLista();
+  }
 }
 
 /* ================= Dettaglio ================= */
@@ -263,8 +335,8 @@ function vistaRicetta(id) {
 
     ${r.stato === 'da-catalogare' && mod ? `
       <section class="catalogo">
-        <p><strong>In che categoria va?</strong></p>
-        <div class="chips wrap">${db.categorie.map(c => `<button class="chip" data-catalogo="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+        <p><strong>In che categoria va?</strong>${r.categoria ? ` <span class="piccolo">(suggerita: ${esc(r.categoria)})</span>` : ''}</p>
+        <div class="chips wrap">${db.categorie.map(c => `<button class="chip ${c === r.categoria ? 'on' : ''}" data-catalogo="${esc(c)}">${esc(c)}</button>`).join('')}</div>
       </section>` : ''}
 
     ${r.tag.length ? `<div class="tags">${r.tag.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
@@ -313,6 +385,55 @@ function vistaRicetta(id) {
       toast('Ricetta eliminata');
       location.hash = '#/';
     });
+  };
+}
+
+/* ================= Aggiungi (da link o a mano) ================= */
+
+function vistaAggiungi() {
+  if (!cfg.puoModificare) return vistaModulo('nuova');
+  const condiviso = JSON.parse(sessionStorage.getItem('condiviso') || 'null');
+  sessionStorage.removeItem('condiviso');
+  const linkIniziale = condiviso?.url || (condiviso?.text?.match(/https?:\/\/\S+/) || [''])[0];
+
+  app.innerHTML = `
+    <header class="top"><a class="icon-btn" href="#/" aria-label="Indietro">←</a><h1>Aggiungi ricetta</h1></header>
+    <form id="dalink" class="modulo">
+      <h3>🔗 Da un link</h3>
+      <p class="piccolo">Incolla il link di una ricetta: la leggo e la aggiungo io. Ci vuole circa un minuto.</p>
+      <label>Link<input name="link" type="url" inputmode="url" required placeholder="https://…" value="${esc(linkIniziale)}"></label>
+      <button class="btn largo" type="submit">Aggiungi dal link</button>
+      <p class="stato-import" id="stato-link" aria-live="polite"></p>
+    </form>
+    <p class="oppure">oppure</p>
+    <a class="btn secondario largo" href="#/nuova">✍️ Scrivi la ricetta a mano</a>`;
+
+  $('#dalink').onsubmit = async e => {
+    e.preventDefault();
+    const link = normalizzaUrl(String(new FormData(e.target).get('link') || '').trim());
+    if (!link) return toast('Il link non sembra valido', true);
+    const esistente = db.ricette.find(r => normalizzaUrl(r.fonte) === link);
+    if (esistente) {
+      toast('Questa ricetta è già nel ricettario');
+      location.hash = `#/r/${esistente.id}`;
+      return;
+    }
+    const btn = e.target.querySelector('[type=submit]');
+    const statoEl = $('#stato-link');
+    const richiesta = nuovoId();
+    btn.disabled = true;
+    btn.textContent = '⏳ Sto aggiungendo…';
+    statoEl.textContent = 'Avvio…';
+    try {
+      await avviaImportazione({ link, richiesta }, t => { if (statoEl.isConnected) statoEl.textContent = t; });
+      const r = trova(richiesta) || db.ricette.find(x => normalizzaUrl(x.fonte) === link);
+      if (!r) throw new Error('Non sono riuscita ad aggiungere la ricetta, riprova');
+      toast(`Aggiunta: ${r.titolo}`);
+      if (location.hash === '#/aggiungi') location.hash = `#/r/${r.id}`;
+    } catch (err) {
+      toast(err.message, true);
+      if (statoEl.isConnected) { statoEl.textContent = ''; btn.disabled = false; btn.textContent = 'Aggiungi dal link'; }
+    }
   };
 }
 
@@ -438,11 +559,7 @@ function vistaImpostazioni() {
       <label>Una per riga<textarea name="categorie" rows="9">${esc(db.categorie.join('\n'))}</textarea></label>
       <button class="btn largo" type="submit">Salva categorie</button>
     </form>
-    <section class="modulo">
-      <h3>Telegram</h3>
-      <p class="piccolo">Le ricette mandate nel gruppo arrivano da sole ogni ora. Per non aspettare:</p>
-      <button class="btn secondario largo" id="importa">Importa ora da Telegram</button>
-    </section>` : ''}`;
+` : ''}`;
 
   $('#conn').onsubmit = e => {
     e.preventDefault();
@@ -468,12 +585,6 @@ function vistaImpostazioni() {
     });
   };
 
-  const imp = $('#importa');
-  if (imp) imp.onclick = () => conAttesa(imp, async () => {
-    const info = await gh('');
-    await gh(`/actions/workflows/${WORKFLOW}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: info.default_branch }) });
-    toast('Importazione avviata: tra un paio di minuti premi ↻ nella lista');
-  });
 }
 
 function vistaNonTrovata() {
@@ -489,6 +600,7 @@ function instrada() {
   if (rotta === 'r') return vistaRicetta(id);
   if (rotta === 'modifica' || rotta === 'variante') return vistaModulo(rotta, id);
   if (rotta === 'nuova') return vistaModulo('nuova');
+  if (rotta === 'aggiungi') return vistaAggiungi();
   if (rotta === 'impostazioni') return vistaImpostazioni();
   vistaLista();
 }
@@ -498,7 +610,8 @@ function instrada() {
   const p = new URLSearchParams(location.search);
   if (p.has('url') || p.has('text') || p.has('title')) {
     sessionStorage.setItem('condiviso', JSON.stringify({ title: p.get('title') || '', text: p.get('text') || '', url: p.get('url') || '' }));
-    history.replaceState(null, '', location.pathname + '#/nuova');
+    const conLink = /https?:\/\//i.test((p.get('url') || '') + (p.get('text') || ''));
+    history.replaceState(null, '', location.pathname + (conLink ? '#/aggiungi' : '#/nuova'));
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   await carica();
