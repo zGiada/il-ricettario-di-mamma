@@ -37,6 +37,61 @@ const cfg = {
   get puoModificare() { return !!(this.token && this.owner && this.repo); },
 };
 
+/* ================= Icone (Lucide, licenza ISC) ================= */
+
+const svg = (d, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICO = {
+  cappello: svg('<path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/>'),
+  giu: svg('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>', 'freccia'),
+  impostazioni: svg('<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>'),
+  indietro: svg('<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>'),
+  piu: svg('<path d="M5 12h14"/><path d="M12 5v14"/>'),
+  cerca: svg('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'),
+  orologio: svg('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+  persone: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
+  esterno: svg('<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'),
+  spunta: svg('<path d="M20 6 9 17l-5-5"/>'),
+  link: svg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'),
+  matita: svg('<path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"/>'),
+};
+
+/* ================= Animazioni (Motion) ================= */
+
+const riduciMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE = [0.22, 1, 0.36, 1];
+
+function anima(el, keyframes, opzioni = {}) {
+  const M = window.Motion;
+  if (!el || riduciMovimento || !M) return Promise.resolve();
+  try { return M.animate(el, keyframes, { duration: 0.25, ease: EASE, ...opzioni }); }
+  catch { return Promise.resolve(); }
+}
+
+let primaVolta = true;
+function entra(contenitore) {
+  anima(contenitore, { opacity: [0, 1], transform: ['translateY(6px)', 'none'] }, { duration: 0.22 });
+  if (primaVolta) {
+    primaVolta = false;
+    const schede = $$('.scheda', contenitore).slice(0, 12);
+    if (schede.length && window.Motion) {
+      anima(schede, { opacity: [0, 1], transform: ['translateY(14px)', 'none'] },
+        { duration: 0.4, delay: window.Motion.stagger(0.04, { startDelay: 0.08 }) });
+    }
+  }
+}
+
+/** Freccia che "scende" fuori dal pulsante e rientra dall'alto finché l'importazione è in corso. */
+async function animaFreccia(btn) {
+  const f = $('.freccia', btn);
+  if (!f) return;
+  if (riduciMovimento || !window.Motion) { btn.classList.add('pulsa'); return; }
+  while (importazioneInCorso && btn.isConnected) {
+    await anima(f, { transform: ['translateY(0)', 'translateY(150%)'], opacity: [1, 0] }, { duration: 0.38, ease: [0.55, 0, 0.75, 0.2] });
+    await anima(f, { transform: ['translateY(-150%)', 'translateY(0)'], opacity: [0, 1] }, { duration: 0.42, ease: EASE });
+    await new Promise(r => setTimeout(r, 120));
+  }
+}
+
 /* ================= Dati ================= */
 
 let db = { versione: 1, categorie: [], ricette: [] };
@@ -116,7 +171,7 @@ async function carica() {
     const c = ls('cache');
     if (c) {
       db = normalizza(JSON.parse(c));
-      toast('Sei offline: mostro le ultime ricette scaricate');
+      toast('Sei offline: vedi le ultime ricette scaricate');
     } else {
       toast(e.message, true);
     }
@@ -143,51 +198,6 @@ async function salva(modifica, messaggio) {
     }
   }
   throw new Error('Non riesco a salvare, riprova tra poco');
-}
-
-/* ================= Utilità ================= */
-
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const senzaAccenti = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-const righe = s => String(s ?? '').split('\n').map(x => x.trim()).filter(Boolean);
-const urlSicuro = u => (/^https?:\/\//i.test(u || '') ? u : '');
-
-function srcImmagine(p) {
-  if (/^https?:\/\//i.test(p || '')) return p;
-  if (/^data\/immagini\/[\w.-]+$/.test(p || '') && cfg.owner) {
-    return `https://raw.githubusercontent.com/${cfg.owner}/${cfg.repo}/HEAD/${p}`;
-  }
-  return '';
-}
-
-let toastTimer;
-function toast(msg, errore = false) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.className = 'show' + (errore ? ' errore' : '');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.className = ''), errore ? 5000 : 2500);
-}
-
-async function conAttesa(btn, fn) {
-  const testo = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = 'Un attimo…';
-  try { return await fn(); }
-  catch (e) { toast(e.message, true); }
-  finally { btn.disabled = false; btn.textContent = testo; }
-}
-
-function normalizzaUrl(u) {
-  try {
-    const url = new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`);
-    url.hash = '';
-    for (const k of [...url.searchParams.keys()]) {
-      if (/^(utm_|fbclid|gclid|igsh|si$|ref$|mibextid)/i.test(k)) url.searchParams.delete(k);
-    }
-    url.hostname = url.hostname.toLowerCase();
-    return url.href.replace(/\/$/, '');
-  } catch { return ''; }
 }
 
 const attendi = ms => new Promise(r => setTimeout(r, ms));
@@ -219,13 +229,63 @@ async function avviaImportazione({ link = '', richiesta = nuovoId() } = {}, avan
     if (run?.status === 'completed') break;
     if (run) avanzamento(link ? 'Sto leggendo la ricetta…' : 'Sto controllando il gruppo Telegram…');
   }
-  if (run?.status !== 'completed') throw new Error('Ci sta mettendo più del solito: premi ↻ tra qualche minuto');
+  if (run?.status !== 'completed') throw new Error('Ci sta mettendo più del solito: riprova tra qualche minuto');
   if (run.conclusion === 'failure') throw new Error('Qualcosa non ha funzionato: guarda il tab Actions su GitHub');
   await carica();
   return run;
 }
 
+/* ================= Utilità ================= */
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const senzaAccenti = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+const righe = s => String(s ?? '').split('\n').map(x => x.trim()).filter(Boolean);
+const urlSicuro = u => (/^https?:\/\//i.test(u || '') ? u : '');
+const plurale = (n, uno, tanti) => `${n} ${n === 1 ? uno : tanti}`;
+
+function srcImmagine(p) {
+  if (/^https?:\/\//i.test(p || '')) return p;
+  if (/^data\/immagini\/[\w.-]+$/.test(p || '') && cfg.owner) {
+    return `https://raw.githubusercontent.com/${cfg.owner}/${cfg.repo}/HEAD/${p}`;
+  }
+  return '';
+}
+
+function normalizzaUrl(u) {
+  try {
+    const url = new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`);
+    url.hash = '';
+    for (const k of [...url.searchParams.keys()]) {
+      if (/^(utm_|fbclid|gclid|igsh|si$|ref$|mibextid)/i.test(k)) url.searchParams.delete(k);
+    }
+    url.hostname = url.hostname.toLowerCase();
+    return url.href.replace(/\/$/, '');
+  } catch { return ''; }
+}
+
+let toastTimer;
+function toast(msg, errore = false) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'show' + (errore ? ' errore' : '');
+  anima(t, { opacity: [0, 1], transform: ['translate(-50%, 16px) scale(.96)', 'translate(-50%, 0) scale(1)'] }, { duration: 0.35 });
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = ''), errore ? 5000 : 2800);
+}
+
+async function conAttesa(btn, fn) {
+  const html = btn.innerHTML;
+  btn.disabled = true;
+  btn.textContent = 'Un attimo…';
+  try { return await fn(); }
+  catch (e) { toast(e.message, true); }
+  finally { if (btn.isConnected) { btn.disabled = false; btn.innerHTML = html; } }
+}
+
 const titoloOrdine = (a, b) => (a.titolo || '').localeCompare(b.titolo || '', 'it', { sensitivity: 'base' });
+const badge = stato => `<span class="stato stato-${esc(stato)}">${esc(STATI[stato] || stato)}</span>`;
+const barra = (sinistra, destra = '') => `<header class="barra">${sinistra}<span class="spazio"></span>${destra}</header>`;
+const indietro = (href = '#/') => `<a class="tondo" href="${href}" aria-label="Indietro">${ICO.indietro}</a>`;
 
 /* ================= Lista ================= */
 
@@ -233,84 +293,87 @@ function filtra() {
   const q = senzaAccenti(filtro.q.trim());
   return db.ricette
     .filter(r => !filtro.categoria || r.categoria === filtro.categoria)
-    .filter(r => !filtro.stato || (filtro.stato === 'ideale' ? r.ideale : r.stato === filtro.stato))
+    .filter(r => !filtro.stato || r.stato === filtro.stato)
     .filter(r => !q || senzaAccenti([r.titolo, r.ingredienti, r.tag.join(' '), r.note, r.categoria].join(' ')).includes(q))
     .sort(titoloOrdine);
 }
 
-function card(r) {
+function scheda(r) {
   const img = srcImmagine(r.immagine);
   const base = r.baseId && trova(r.baseId);
-  const meta = [r.categoria || 'Senza categoria', STATI[r.stato]].filter(Boolean);
-  return `<li><a class="card" href="#/r/${esc(r.id)}">
-    ${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=ph aria-hidden=true>🍽</div>'">` : '<div class="ph" aria-hidden="true">🍽</div>'}
-    <div class="card-testo">
-      <strong>${r.ideale ? '⭐ ' : ''}${esc(r.titolo || 'Senza titolo')}</strong>
-      <span class="meta">${meta.map(esc).join(' · ')}</span>
-      ${base ? `<span class="meta">Variante di ${esc(base.titolo)}</span>` : ''}
-    </div></a></li>`;
+  return `<li><a class="scheda" href="#/r/${esc(r.id)}">
+    ${img ? `<img class="miniatura" src="${esc(img)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;miniatura vuota&quot;></span>'">` : '<span class="miniatura vuota"></span>'}
+    <span class="scheda-testo">
+      <strong>${r.ideale ? '<span class="stella" title="La mia versione">★</span> ' : ''}${esc(r.titolo || 'Senza titolo')}</strong>
+      <span class="sotto">${esc(r.categoria || 'Senza categoria')}${base ? `, variante di ${esc(base.titolo)}` : ''}</span>
+      ${badge(r.stato)}
+    </span></a></li>`;
 }
 
 function aggiornaLista() {
   const lista = filtra();
+  const filtrato = filtro.q || filtro.categoria || filtro.stato;
   $('#lista').innerHTML = lista.length
-    ? lista.map(card).join('')
-    : `<p class="vuoto">${db.ricette.length ? 'Nessuna ricetta trovata' : 'Ancora nessuna ricetta. Aggiungine una con il +'}</p>`;
-  $('#conteggio').textContent = `${lista.length} ricett${lista.length === 1 ? 'a' : 'e'}`;
+    ? lista.map(scheda).join('')
+    : `<li class="vuoto">${db.ricette.length ? 'Nessuna ricetta con questi filtri' : 'Il ricettario è vuoto. Aggiungi la prima ricetta con il +'}</li>`;
+  $('#conteggio').textContent = filtrato ? `${plurale(lista.length, 'ricetta', 'ricette')} trovate` : plurale(lista.length, 'ricetta', 'ricette');
+  const daCat = db.ricette.filter(r => r.stato === 'da-catalogare').length;
+  $('#avviso-catalogo').innerHTML = daCat && filtro.stato !== 'da-catalogare'
+    ? `<button class="avviso-catalogo" id="vai-catalogo"><span class="numero">${daCat}</span> ${daCat === 1 ? 'ricetta nuova da catalogare' : 'ricette nuove da catalogare'}</button>` : '';
+  const vai = $('#vai-catalogo');
+  if (vai) vai.onclick = () => { filtro.stato = 'da-catalogare'; filtro.categoria = ''; $('#f-stato').value = 'da-catalogare'; $('#f-cat').value = ''; aggiornaLista(); };
 }
 
 function vistaLista() {
-  const daCat = db.ricette.filter(r => r.stato === 'da-catalogare').length;
-  const chipStati = [['', 'Tutte'], ...Object.entries(STATI), ['ideale', '⭐ Mie versioni']];
+  const opz = (val, lab, sel) => `<option value="${esc(val)}" ${val === sel ? 'selected' : ''}>${esc(lab)}</option>`;
   app.innerHTML = `
-    <header class="top">
-      <h1>Le ricette</h1>
-      ${cfg.puoModificare
-        ? '<button class="pill-btn" id="importa">⬇ Telegram</button>'
-        : '<button class="icon-btn" id="aggiorna" aria-label="Aggiorna">↻</button>'}
-      <a class="icon-btn" href="#/impostazioni" aria-label="Impostazioni">⚙</a>
+    <header class="testata">
+      <span class="logo">${ICO.cappello}</span>
+      <span class="azioni-testata">
+        ${cfg.puoModificare ? `<button class="tondo pieno ${importazioneInCorso ? 'occupato' : ''}" id="importa" aria-label="Importa le ricette da Telegram">${ICO.giu}</button>` : ''}
+        <a class="tondo" href="#/impostazioni" aria-label="Impostazioni">${ICO.impostazioni}</a>
+      </span>
+      <h1>Il ricettario di mamma</h1>
     </header>
-    ${!cfg.puoModificare ? '<p class="avviso">Solo consultazione. Per aggiungere ricette inserisci il token in <a href="#/impostazioni">Impostazioni</a>.</p>' : ''}
-    <input id="q" class="cerca" type="search" placeholder="Cerca per nome o ingrediente…" value="${esc(filtro.q)}" autocomplete="off">
-    <div class="chips">${['', ...db.categorie].map(c =>
-      `<button class="chip ${filtro.categoria === c ? 'on' : ''}" data-cat="${esc(c)}">${c ? esc(c) : 'Tutte le categorie'}</button>`).join('')}</div>
-    <div class="chips">${chipStati.map(([k, v]) =>
-      `<button class="chip piccolo ${filtro.stato === k ? 'on' : ''}" data-stato="${k}">${esc(v)}</button>`).join('')}</div>
-    ${daCat && filtro.stato !== 'da-catalogare'
-      ? `<button class="banner" data-stato-vai>📥 ${daCat} ricett${daCat === 1 ? 'a' : 'e'} da catalogare</button>` : ''}
+    ${!cfg.puoModificare ? '<p class="nota-info">Puoi solo sfogliare. Per aggiungere ricette inserisci il token nelle <a href="#/impostazioni">Impostazioni</a>.</p>' : ''}
+    <label class="cerca">${ICO.cerca}<input id="q" type="search" placeholder="Cerca una ricetta" value="${esc(filtro.q)}" autocomplete="off" aria-label="Cerca"></label>
+    <div class="filtri">
+      <label>Categoria<select id="f-cat">${opz('', 'Tutte', filtro.categoria)}${db.categorie.map(c => opz(c, c, filtro.categoria)).join('')}</select></label>
+      <label>Stato<select id="f-stato">${opz('', 'Tutti', filtro.stato)}${Object.entries(STATI).map(([k, v]) => opz(k, v, filtro.stato)).join('')}</select></label>
+    </div>
+    <div id="avviso-catalogo"></div>
     <p class="conteggio" id="conteggio"></p>
-    <ul class="cards" id="lista"></ul>
-    ${cfg.puoModificare ? '<a class="fab" href="#/aggiungi" aria-label="Aggiungi ricetta">+</a>' : ''}`;
+    <ul class="lista" id="lista"></ul>
+    ${cfg.puoModificare ? `<a class="fab" href="#/aggiungi" aria-label="Aggiungi una ricetta">${ICO.piu}</a>` : ''}`;
 
   aggiornaLista();
   $('#q').addEventListener('input', e => { filtro.q = e.target.value; aggiornaLista(); });
-  $$('[data-cat]').forEach(b => b.onclick = () => { filtro.categoria = b.dataset.cat; vistaLista(); });
-  $$('[data-stato]').forEach(b => b.onclick = () => { filtro.stato = b.dataset.stato; vistaLista(); });
-  const vai = $('[data-stato-vai]');
-  if (vai) vai.onclick = () => { filtro.stato = 'da-catalogare'; filtro.categoria = ''; vistaLista(); };
-  const agg = $('#aggiorna');
-  if (agg) agg.onclick = async () => { await conAttesa(agg, carica); vistaLista(); };
+  $('#f-cat').onchange = e => { filtro.categoria = e.target.value; aggiornaLista(); anima($('#lista'), { opacity: [0.4, 1] }, { duration: 0.2 }); };
+  $('#f-stato').onchange = e => { filtro.stato = e.target.value; aggiornaLista(); anima($('#lista'), { opacity: [0.4, 1] }, { duration: 0.2 }); };
   const imp = $('#importa');
-  if (imp) imp.onclick = () => importaDaTelegram(imp);
+  if (imp) {
+    imp.onclick = () => importaDaTelegram();
+    if (importazioneInCorso) animaFreccia(imp);
+  }
 }
 
 let importazioneInCorso = false;
-async function importaDaTelegram(btn) {
-  if (importazioneInCorso) return toast('Sto già importando, un attimo…');
+async function importaDaTelegram() {
+  if (importazioneInCorso) return toast('Sto già importando, un attimo');
   importazioneInCorso = true;
   const prima = new Set(db.ricette.map(r => r.id));
-  btn.disabled = true;
-  btn.textContent = '⏳ Importo…';
-  toast('Controllo il gruppo Telegram: ci vuole circa un minuto');
+  const btn = $('#importa');
+  if (btn) { btn.classList.add('occupato'); animaFreccia(btn); }
+  toast('Controllo il gruppo Telegram, ci vuole circa un minuto');
   try {
-    await avviaImportazione({}, () => {});
+    await avviaImportazione();
     const nuove = db.ricette.filter(r => !prima.has(r.id)).length;
-    toast(nuove ? `📥 ${nuove} nuov${nuove === 1 ? 'a ricetta' : 'e ricette'} da catalogare` : 'Nessuna ricetta nuova nel gruppo');
+    toast(nuove ? `${plurale(nuove, 'ricetta nuova', 'ricette nuove')} da catalogare` : 'Nessuna ricetta nuova nel gruppo');
   } catch (e) {
     toast(e.message, true);
   } finally {
     importazioneInCorso = false;
-    if (!location.hash || location.hash === '#/') vistaLista();
+    if (!location.hash || location.hash === '#/') { vistaLista(); }
   }
 }
 
@@ -323,54 +386,79 @@ function vistaRicetta(id) {
   const base = r.baseId && trova(r.baseId);
   const varianti = db.ricette.filter(x => x.baseId === r.id).sort(titoloOrdine);
   const fonte = urlSicuro(r.fonte);
-  const info = [r.tempo && `⏱ ${r.tempo}`, r.porzioni && `🍽 ${r.porzioni}`].filter(Boolean);
   const mod = cfg.puoModificare;
+  const info = [
+    r.tempo && `<span>${ICO.orologio}${esc(r.tempo)}</span>`,
+    r.porzioni && `<span>${ICO.persone}${esc(r.porzioni)}</span>`,
+  ].filter(Boolean);
 
   app.innerHTML = `
-    <header class="top"><a class="icon-btn" href="#/" aria-label="Indietro">←</a><span class="top-titolo">${esc(r.categoria || 'Ricetta')}</span></header>
-    ${img ? `<img class="hero" src="${esc(img)}" alt="" onerror="this.remove()">` : ''}
-    <h2 class="titolo">${r.ideale ? '⭐ ' : ''}${esc(r.titolo || 'Senza titolo')}</h2>
-    <p class="meta">${esc(STATI[r.stato] || '')}${r.voto ? ' · ' + '★'.repeat(r.voto) + '☆'.repeat(5 - r.voto) : ''}${r.ideale ? ' · La mia versione' : ''}</p>
+    ${barra(indietro(), `<span class="barra-titolo">${esc(r.categoria || '')}</span>`)}
+    ${img ? `<img class="copertina" src="${esc(img)}" alt="" onerror="this.remove()">` : ''}
+    <h2 class="titolo-ricetta">${esc(r.titolo || 'Senza titolo')}</h2>
+    <div class="etichette">
+      ${badge(r.stato)}
+      ${r.ideale ? '<span class="stato stato-ideale">★ La mia versione</span>' : ''}
+      ${r.voto ? `<span class="voto" aria-label="Voto ${r.voto} su 5">${'★'.repeat(r.voto)}<span class="spento">${'★'.repeat(5 - r.voto)}</span></span>` : ''}
+    </div>
     ${base ? `<p class="variante-di">Variante di <a href="#/r/${esc(base.id)}">${esc(base.titolo)}</a></p>` : ''}
 
     ${r.stato === 'da-catalogare' && mod ? `
-      <section class="catalogo">
-        <p><strong>In che categoria va?</strong>${r.categoria ? ` <span class="piccolo">(suggerita: ${esc(r.categoria)})</span>` : ''}</p>
-        <div class="chips wrap">${db.categorie.map(c => `<button class="chip ${c === r.categoria ? 'on' : ''}" data-catalogo="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      <section class="riquadro catalogo">
+        <h3>In che categoria va?</h3>
+        ${r.categoria ? `<p class="piccolo">Ti suggerisco ${esc(r.categoria)}: toccala per confermare.</p>` : ''}
+        <div class="scelte">${db.categorie.map(c => `<button class="scelta ${c === r.categoria ? 'suggerita' : ''}" data-catalogo="${esc(c)}">${esc(c)}</button>`).join('')}</div>
       </section>` : ''}
 
-    ${r.tag.length ? `<div class="tags">${r.tag.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
-    ${info.length ? `<p class="info">${info.map(esc).join('&nbsp;&nbsp;')}</p>` : ''}
-    ${fonte ? `<a class="btn secondario largo" href="${esc(fonte)}" target="_blank" rel="noopener">Apri la ricetta originale ↗</a>` : ''}
+    ${info.length ? `<p class="info">${info.join('')}</p>` : ''}
+    ${r.tag.length ? `<p class="tag">${r.tag.map(t => `<span>${esc(t)}</span>`).join('')}</p>` : ''}
+    ${fonte ? `<a class="bottone secondario" href="${esc(fonte)}" target="_blank" rel="noopener">${ICO.esterno}Apri la ricetta originale</a>` : ''}
 
-    ${r.ingredienti ? `<h3>Ingredienti</h3><ul class="ingr">${righe(r.ingredienti).map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
-    ${r.procedimento ? `<h3>Procedimento</h3><ol class="proc">${righe(r.procedimento).map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : ''}
-    ${r.note ? `<h3>Note</h3><p class="note">${esc(r.note)}</p>` : ''}
+    ${r.ingredienti ? `
+      <section class="sezione">
+        <h3>Ingredienti</h3>
+        <p class="piccolo">Tocca un ingrediente per spuntarlo mentre cucini.</p>
+        <ul class="ingredienti">${righe(r.ingredienti).map(l => `<li><button class="ingrediente" aria-pressed="false"><span class="casella">${ICO.spunta}</span><span>${esc(l)}</span></button></li>`).join('')}</ul>
+      </section>` : ''}
+    ${r.procedimento ? `
+      <section class="sezione">
+        <h3>Procedimento</h3>
+        <ol class="passaggi">${righe(r.procedimento).map(l => `<li>${esc(l)}</li>`).join('')}</ol>
+      </section>` : ''}
+    ${r.note ? `<section class="sezione"><h3>Note</h3><p class="note">${esc(r.note)}</p></section>` : ''}
 
-    <h3>Varianti</h3>
-    ${varianti.length ? `<ul class="cards">${varianti.map(card).join('')}</ul>` : '<p class="vuoto piccolo">Nessuna variante</p>'}
+    <section class="sezione">
+      <h3>Varianti</h3>
+      ${varianti.length ? `<ul class="lista">${varianti.map(scheda).join('')}</ul>` : '<p class="piccolo">Ancora nessuna variante.</p>'}
+    </section>
 
     ${mod ? `
       <div class="azioni">
-        <a class="btn" href="#/modifica/${esc(r.id)}">Modifica</a>
-        <a class="btn secondario" href="#/variante/${esc(r.id)}">Crea una variante</a>
-        ${!r.ideale ? '<button class="btn secondario" id="ideale">⭐ Segna come mia versione ideale</button>' : ''}
-        <button class="btn pericolo" id="elimina">Elimina</button>
+        <a class="bottone" href="#/modifica/${esc(r.id)}">${ICO.matita}Modifica</a>
+        <a class="bottone secondario" href="#/variante/${esc(r.id)}">Crea una variante</a>
+        ${!r.ideale ? '<button class="bottone secondario" id="ideale">★ Segna come la mia versione</button>' : ''}
+        <button class="bottone pericolo" id="elimina">Elimina la ricetta</button>
       </div>` : ''}`;
+
+  $$('.ingrediente').forEach(b => b.onclick = () => {
+    const fatto = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', String(fatto));
+    if (fatto) anima($('.casella', b), { transform: ['scale(.6)', 'scale(1.15)', 'scale(1)'] }, { duration: 0.3 });
+  });
 
   $$('[data-catalogo]').forEach(b => b.onclick = () => conAttesa(b, async () => {
     await salva(d => {
       const x = d.ricette.find(y => y.id === id);
       if (x) Object.assign(x, { categoria: b.dataset.catalogo, stato: 'da-provare', modificata: new Date().toISOString() });
     }, `Catalogata: ${r.titolo}`);
-    toast('Catalogata ✓');
+    toast(`Messa in ${b.dataset.catalogo}`);
     vistaRicetta(id);
   }));
 
   const ideale = $('#ideale');
   if (ideale) ideale.onclick = () => conAttesa(ideale, async () => {
     await salva(d => { const x = d.ricette.find(y => y.id === id); if (x) x.ideale = true; }, `Versione ideale: ${r.titolo}`);
-    toast('Segnata come tua versione ⭐');
+    toast('Segnata come la tua versione');
     vistaRicetta(id);
   });
 
@@ -397,16 +485,16 @@ function vistaAggiungi() {
   const linkIniziale = condiviso?.url || (condiviso?.text?.match(/https?:\/\/\S+/) || [''])[0];
 
   app.innerHTML = `
-    <header class="top"><a class="icon-btn" href="#/" aria-label="Indietro">←</a><h1>Aggiungi ricetta</h1></header>
-    <form id="dalink" class="modulo">
-      <h3>🔗 Da un link</h3>
+    ${barra(indietro())}
+    <h2 class="titolo-pagina">Aggiungi una ricetta</h2>
+    <form id="dalink" class="riquadro modulo">
+      <h3>${ICO.link}Da un link</h3>
       <p class="piccolo">Incolla il link di una ricetta: la leggo e la aggiungo io. Ci vuole circa un minuto.</p>
-      <label>Link<input name="link" type="url" inputmode="url" required placeholder="https://…" value="${esc(linkIniziale)}"></label>
-      <button class="btn largo" type="submit">Aggiungi dal link</button>
+      <input name="link" type="url" inputmode="url" required placeholder="https://…" value="${esc(linkIniziale)}" aria-label="Link della ricetta">
+      <button class="bottone" type="submit">Aggiungi dal link</button>
       <p class="stato-import" id="stato-link" aria-live="polite"></p>
     </form>
-    <p class="oppure">oppure</p>
-    <a class="btn secondario largo" href="#/nuova">✍️ Scrivi la ricetta a mano</a>`;
+    <a class="bottone secondario" href="#/nuova">${ICO.matita}Scrivi la ricetta a mano</a>`;
 
   $('#dalink').onsubmit = async e => {
     e.preventDefault();
@@ -422,7 +510,7 @@ function vistaAggiungi() {
     const statoEl = $('#stato-link');
     const richiesta = nuovoId();
     btn.disabled = true;
-    btn.textContent = '⏳ Sto aggiungendo…';
+    btn.textContent = 'Sto aggiungendo…';
     statoEl.textContent = 'Avvio…';
     try {
       await avviaImportazione({ link, richiesta }, t => { if (statoEl.isConnected) statoEl.textContent = t; });
@@ -441,8 +529,8 @@ function vistaAggiungi() {
 
 function vistaModulo(modo, id) {
   if (!cfg.puoModificare) {
-    app.innerHTML = `<header class="top"><a class="icon-btn" href="#/">←</a><h1>Nuova ricetta</h1></header>
-      <p class="avviso">Per aggiungere ricette inserisci prima il token in <a href="#/impostazioni">Impostazioni</a>.</p>`;
+    app.innerHTML = `${barra(indietro())}
+      <p class="nota-info">Per aggiungere ricette inserisci prima il token nelle <a href="#/impostazioni">Impostazioni</a>.</p>`;
     return;
   }
   let r;
@@ -462,34 +550,35 @@ function vistaModulo(modo, id) {
   }
 
   const altre = db.ricette.filter(x => x.id !== r.id).sort(titoloOrdine);
-  const titoloPagina = { modifica: 'Modifica ricetta', variante: 'Nuova variante', nuova: 'Nuova ricetta' }[modo];
+  const titoloPagina = { modifica: 'Modifica la ricetta', variante: 'Nuova variante', nuova: 'Nuova ricetta' }[modo];
   const opz = (val, lab, sel) => `<option value="${esc(val)}" ${val === sel ? 'selected' : ''}>${esc(lab)}</option>`;
 
   app.innerHTML = `
-    <header class="top"><a class="icon-btn" href="${r.id ? `#/r/${esc(r.id)}` : '#/'}" aria-label="Annulla">←</a><h1>${titoloPagina}</h1></header>
+    ${barra(indietro(r.id ? `#/r/${esc(r.id)}` : '#/aggiungi'))}
+    <h2 class="titolo-pagina">${titoloPagina}</h2>
     <form id="modulo" class="modulo">
-      <label>Nome della ricetta *<input name="titolo" required value="${esc(r.titolo)}"></label>
+      <label>Nome della ricetta<input name="titolo" required value="${esc(r.titolo)}"></label>
       <label>Categoria
-        <select name="categoria">${opz('', '— Scegli —', r.categoria)}${db.categorie.map(c => opz(c, c, r.categoria)).join('')}
+        <select name="categoria">${opz('', 'Scegli una categoria', r.categoria)}${db.categorie.map(c => opz(c, c, r.categoria)).join('')}
         ${r.categoria && !db.categorie.includes(r.categoria) ? opz(r.categoria, r.categoria, r.categoria) : ''}</select></label>
-      <label>Etichette <small>(separate da virgola: es. veloce, senza forno, zucchine)</small><input name="tag" value="${esc(r.tag.join(', '))}"></label>
-      <label>Link alla ricetta originale<input name="fonte" type="url" inputmode="url" value="${esc(r.fonte)}" placeholder="https://…"></label>
-      <label>Link a una foto<input name="immagine" value="${esc(r.immagine)}" placeholder="https://…"></label>
-      <div class="due">
-        <label>Tempo<input name="tempo" value="${esc(r.tempo)}" placeholder="es. 40 min"></label>
-        <label>Porzioni<input name="porzioni" value="${esc(r.porzioni)}" placeholder="es. 4 persone"></label>
+      <label>Ingredienti <small>uno per riga</small><textarea name="ingredienti" rows="7">${esc(r.ingredienti)}</textarea></label>
+      <label>Procedimento <small>un passaggio per riga</small><textarea name="procedimento" rows="8">${esc(r.procedimento)}</textarea></label>
+      <div class="affiancati">
+        <label>Tempo<input name="tempo" value="${esc(r.tempo)}" placeholder="40 min"></label>
+        <label>Porzioni<input name="porzioni" value="${esc(r.porzioni)}" placeholder="4 persone"></label>
       </div>
-      <label>Ingredienti <small>(uno per riga)</small><textarea name="ingredienti" rows="7">${esc(r.ingredienti)}</textarea></label>
-      <label>Procedimento <small>(un passaggio per riga)</small><textarea name="procedimento" rows="8">${esc(r.procedimento)}</textarea></label>
-      <label>Note <small>${r.baseId ? '(cosa cambia in questa variante?)' : ''}</small><textarea name="note" rows="4">${esc(r.note)}</textarea></label>
-      <div class="due">
+      <label>Note <small>${r.baseId ? 'cosa cambia in questa variante?' : 'consigli, varianti, conservazione'}</small><textarea name="note" rows="4">${esc(r.note)}</textarea></label>
+      <label>Etichette <small>separate da virgola, per esempio: veloce, senza forno</small><input name="tag" value="${esc(r.tag.join(', '))}"></label>
+      <div class="affiancati">
         <label>Stato<select name="stato">${Object.entries(STATI).map(([k, v]) => opz(k, v, r.stato)).join('')}</select></label>
         <label>Voto<select name="voto">${[0, 1, 2, 3, 4, 5].map(n => opz(String(n), n ? '★'.repeat(n) : 'Nessuno', String(r.voto || 0))).join('')}</select></label>
       </div>
-      <label class="check"><input type="checkbox" name="ideale" ${r.ideale ? 'checked' : ''}> ⭐ È la mia versione ideale</label>
-      <label>È una variante di…
-        <select name="baseId">${opz('', '— No, è una ricetta a sé —', r.baseId || '')}${altre.map(x => opz(x.id, x.titolo, r.baseId || '')).join('')}</select></label>
-      <button class="btn largo" type="submit">Salva</button>
+      <label class="spunta"><input type="checkbox" name="ideale" ${r.ideale ? 'checked' : ''}> È la mia versione ideale</label>
+      <label>È una variante di
+        <select name="baseId">${opz('', 'No, è una ricetta a sé', r.baseId || '')}${altre.map(x => opz(x.id, x.titolo, r.baseId || '')).join('')}</select></label>
+      <label>Link alla ricetta originale<input name="fonte" type="url" inputmode="url" value="${esc(r.fonte)}" placeholder="https://…"></label>
+      <label>Link a una foto<input name="immagine" value="${esc(r.immagine)}" placeholder="https://…"></label>
+      <button class="bottone" type="submit">Salva la ricetta</button>
     </form>`;
 
   $('#modulo').onsubmit = e => {
@@ -514,52 +603,39 @@ function vistaModulo(modo, id) {
         d.ricette.push(nuova);
         return nuova.id;
       }, `${r.id ? 'Modificata' : 'Aggiunta'}: ${dati.titolo}`);
-      toast('Salvata ✓');
+      toast('Ricetta salvata');
       location.hash = `#/r/${idSalvato}`;
     });
   };
 }
 
-/** Precompila il modulo con ciò che arriva da "Condividi" (es. da Telegram o Chrome). */
-function daCondivisione({ title = '', text = '', url = '' }) {
-  const trovato = url || (text.match(/https?:\/\/[^\s]+/) || [''])[0];
-  const pulito = text.replace(trovato, '').trim();
-  const primaRiga = righe(pulito)[0] || '';
-  let titolo = title;
-  if (!titolo && trovato) {
-    try {
-      const seg = new URL(trovato).pathname.split('/').filter(Boolean).pop() || '';
-      if (/[-_]/.test(seg)) {
-        titolo = decodeURIComponent(seg).replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/\b\d{3,}\b/g, '').trim();
-        titolo = titolo.charAt(0).toUpperCase() + titolo.slice(1);
-      }
-    } catch { /* niente */ }
-  }
-  titolo ||= primaRiga;
-  return { titolo: titolo.slice(0, 120), fonte: trovato, note: pulito, stato: 'da-catalogare', origine: 'condivisione' };
+/** Precompila il modulo con ciò che arriva da "Condividi" senza link (solo testo). */
+function daCondivisione({ title = '', text = '' }) {
+  const pulito = text.trim();
+  return { titolo: (title || righe(pulito)[0] || '').slice(0, 120), note: pulito, stato: 'da-catalogare', origine: 'condivisione' };
 }
 
 /* ================= Impostazioni ================= */
 
 function vistaImpostazioni() {
   app.innerHTML = `
-    <header class="top"><a class="icon-btn" href="#/" aria-label="Indietro">←</a><h1>Impostazioni</h1></header>
-    <form id="conn" class="modulo">
+    ${barra(indietro())}
+    <h2 class="titolo-pagina">Impostazioni</h2>
+    <form id="conn" class="riquadro modulo">
       <h3>Collegamento a GitHub</h3>
       <label>Utente GitHub<input name="owner" value="${esc(cfg.owner)}" autocapitalize="off"></label>
-      <label>Nome repository<input name="repo" value="${esc(cfg.repo)}" autocapitalize="off"></label>
-      <label>Token <small>(resta salvato solo su questo dispositivo)</small>
+      <label>Nome della repository<input name="repo" value="${esc(cfg.repo)}" autocapitalize="off"></label>
+      <label>Token <small>resta salvato solo su questo telefono</small>
         <input name="token" type="password" value="${esc(cfg.token)}" autocomplete="off" placeholder="github_pat_…"></label>
-      <button class="btn largo" type="submit">Salva e prova</button>
-      ${cfg.token ? '<button class="btn secondario largo" type="button" id="esci">Rimuovi token da questo dispositivo</button>' : ''}
+      <button class="bottone" type="submit">Salva e prova il collegamento</button>
+      ${cfg.token ? '<button class="bottone secondario" type="button" id="esci">Togli il token da questo telefono</button>' : ''}
     </form>
     ${cfg.puoModificare ? `
-    <form id="cat" class="modulo">
+    <form id="cat" class="riquadro modulo">
       <h3>Categorie</h3>
       <label>Una per riga<textarea name="categorie" rows="9">${esc(db.categorie.join('\n'))}</textarea></label>
-      <button class="btn largo" type="submit">Salva categorie</button>
-    </form>
-` : ''}`;
+      <button class="bottone" type="submit">Salva le categorie</button>
+    </form>` : ''}`;
 
   $('#conn').onsubmit = e => {
     e.preventDefault();
@@ -567,13 +643,13 @@ function vistaImpostazioni() {
     ['owner', 'repo', 'token'].forEach(k => ls(k, String(f.get(k) || '').trim() || null));
     conAttesa(e.target.querySelector('[type=submit]'), async () => {
       await leggiRemoto();
-      toast('Collegamento riuscito ✓');
+      toast('Collegamento riuscito');
       await carica();
       vistaImpostazioni();
     });
   };
   const esci = $('#esci');
-  if (esci) esci.onclick = () => { ls('token', null); toast('Token rimosso'); vistaImpostazioni(); };
+  if (esci) esci.onclick = () => { ls('token', null); toast('Token tolto'); vistaImpostazioni(); };
 
   const cat = $('#cat');
   if (cat) cat.onsubmit = e => {
@@ -581,15 +657,13 @@ function vistaImpostazioni() {
     const lista = [...new Set(righe(new FormData(e.target).get('categorie')))];
     conAttesa(e.target.querySelector('[type=submit]'), async () => {
       await salva(d => { d.categorie = lista; }, 'Categorie aggiornate');
-      toast('Categorie salvate ✓');
+      toast('Categorie salvate');
     });
   };
-
 }
 
 function vistaNonTrovata() {
-  app.innerHTML = `<header class="top"><a class="icon-btn" href="#/">←</a><h1>Non trovata</h1></header>
-    <p class="vuoto">Questa ricetta non c'è più.</p>`;
+  app.innerHTML = `${barra(indietro())}<p class="vuoto">Questa ricetta non c'è più.</p>`;
 }
 
 /* ================= Avvio ================= */
@@ -597,16 +671,17 @@ function vistaNonTrovata() {
 function instrada() {
   const [, rotta = '', id] = location.hash.split('/');
   window.scrollTo(0, 0);
-  if (rotta === 'r') return vistaRicetta(id);
-  if (rotta === 'modifica' || rotta === 'variante') return vistaModulo(rotta, id);
-  if (rotta === 'nuova') return vistaModulo('nuova');
-  if (rotta === 'aggiungi') return vistaAggiungi();
-  if (rotta === 'impostazioni') return vistaImpostazioni();
-  vistaLista();
+  if (rotta === 'r') vistaRicetta(id);
+  else if (rotta === 'modifica' || rotta === 'variante') vistaModulo(rotta, id);
+  else if (rotta === 'nuova') vistaModulo('nuova');
+  else if (rotta === 'aggiungi') vistaAggiungi();
+  else if (rotta === 'impostazioni') vistaImpostazioni();
+  else vistaLista();
+  entra(app);
 }
 
 (async function avvio() {
-  // Arrivo da "Condividi" (Android): salvo i dati e apro il modulo di nuova ricetta
+  // Arrivo da "Condividi" (Android)
   const p = new URLSearchParams(location.search);
   if (p.has('url') || p.has('text') || p.has('title')) {
     sessionStorage.setItem('condiviso', JSON.stringify({ title: p.get('title') || '', text: p.get('text') || '', url: p.get('url') || '' }));
