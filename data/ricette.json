@@ -30,6 +30,25 @@
       "origine": "telegram",
       "creata": "2026-11-29T14:34:53.000Z",
       "modificata": "2026-11-29T14:36:13.104Z"
+    },
+    {
+      "id": "mx1y3buvninr",
+      "titolo": "Ricetta da Telegram (foto)",
+      "categoria": "",
+      "tag": [],
+      "fonte": "",
+      "immagine": "data/immagini/mx1y3buvninr.jpg",
+      "tempo": "",
+      "porzioni": "",
+      "ingredienti": "",
+      "procedimento": "",
+      "note": "",
+      "stato": "da-catalogare",
+      "voto": 0,
+      "ideale": false,
+      "baseId": null,
+      "origine": "telegram",
+      "creata": "2026-11-29T14:38:48.000Z"
     }
   ]
 }
