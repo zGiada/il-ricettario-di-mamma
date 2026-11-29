@@ -83,6 +83,9 @@ const primaRiga = t => (t.split('\n').map(s => s.trim()).find(Boolean) || '').sl
 const db = await leggiJson(FILE_DATI, { versione: 1, categorie: [], ricette: [] });
 const stato = await leggiJson(FILE_STATO, { offset: 0 });
 
+const io = await tg('getMe');
+console.log(`Bot collegato: @${io.username} (legge i messaggi dei gruppi: ${io.can_read_all_group_messages ? 'sì' : 'NO, disattiva la privacy con /setprivacy'})`);
+
 const aggiornamenti = await tg('getUpdates', {
   offset: stato.offset || 0,
   timeout: 0,
@@ -90,9 +93,13 @@ const aggiornamenti = await tg('getUpdates', {
 });
 
 if (!aggiornamenti.length) {
-  console.log('Nessun messaggio nuovo.');
+  console.log('Nessun messaggio nuovo. Il bot vede solo i messaggi arrivati dopo il suo ingresso nel gruppo.');
   process.exit(0);
 }
+
+const chat = new Map();
+for (const u of aggiornamenti) { const c = (u.message || u.channel_post)?.chat; if (c) chat.set(c.id, c.title || c.first_name || c.type); }
+console.log(`Messaggi ricevuti: ${aggiornamenti.length}, da: ${[...chat].map(([id, t]) => `${t} (id ${id})`).join(', ')}`);
 
 const linkNoti = new Set(db.ricette.map(r => normalizzaUrl(r.fonte)).filter(Boolean));
 const album = new Map(); // media_group_id → ricetta (un album di foto = una sola ricetta)
