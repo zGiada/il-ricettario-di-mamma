@@ -50,6 +50,53 @@
       "creata": "2026-11-29T15:00:00.284Z",
       "origine": "link",
       "modificata": "2026-11-29T15:00:14.334Z"
+    },
+    {
+      "id": "mx1z6i88pj6y",
+      "titolo": "Cioccolata calda come quella del bar",
+      "categoria": "Dolci",
+      "tag": [
+        "cioccolata",
+        "veloce",
+        "dolce",
+        "invernale"
+      ],
+      "fonte": "",
+      "immagine": "",
+      "tempo": "10 min",
+      "porzioni": "",
+      "ingredienti": "50 g di cacao amaro\n20 g di fecola di patate\n300 ml di latte (il mio di avena)\nZucchero o dolcificante a piacere, facoltativo\nPanna montata, cacao facoltativi",
+      "procedimento": "Setacciate cacao e fecola in un pentolino antiaderente.\nAggiungete il latte poco alla volta, mescolando con una frusta per evitare grumi.\nSe volete, dolcificate a piacere.\nPortate sul fuoco e continuate a mescolare fino a raggiungere la densità che preferite: più a lungo la cuocete, più diventerà densa. In totale basteranno circa cinque minuti.",
+      "note": "✨ Trascritta in automatico: controlla che quantità e passaggi siano giusti.",
+      "stato": "da-catalogare",
+      "voto": 0,
+      "ideale": false,
+      "baseId": null,
+      "creata": "2026-11-29T15:07:09.000Z",
+      "origine": "telegram-screenshot"
+    },
+    {
+      "id": "mx1z703etalp",
+      "titolo": "Cioccolata calda",
+      "categoria": "Dolci",
+      "tag": [
+        "cioccolata",
+        "veloce",
+        "dolce"
+      ],
+      "fonte": "",
+      "immagine": "",
+      "tempo": "10 min",
+      "porzioni": "",
+      "ingredienti": "50 g di cacao amaro\n20 g di fecola di patate\n300 ml di latte (il mio di avena)\nZucchero o dolcificante a piacere, facoltativo\nPanna montata, cacao facoltativi",
+      "procedimento": "Setacciate cacao e fecola in un pentolino antiaderente.\nAggiungete il latte poco alla volta, mescolando con una frusta per evitare grumi.\nSe volete, dolcificate a piacere.\nPortate sul fuoco e continuate a mescolare fino a raggiungere la densità che preferite: più a lungo la cuocete, più diventerà densa.\nIn totale basteranno circa cinque minuti.",
+      "note": "✨ Trascritta in automatico: controlla che quantità e passaggi siano giusti.",
+      "stato": "da-catalogare",
+      "voto": 0,
+      "ideale": false,
+      "baseId": null,
+      "creata": "2026-11-29T15:07:24.000Z",
+      "origine": "telegram-screenshot"
     }
   ]
 }
