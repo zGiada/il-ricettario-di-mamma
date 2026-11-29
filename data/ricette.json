@@ -52,7 +52,6 @@
       "modificata": "2026-11-29T15:00:14.334Z"
     },
     {
-      "id": "mx1z6i88pj6y",
       "titolo": "Cioccolata calda come quella del bar",
       "categoria": "Dolci",
       "tag": [
@@ -72,11 +71,11 @@
       "voto": 0,
       "ideale": false,
       "baseId": null,
+      "id": "mx1z6i88pj6y",
       "creata": "2026-11-29T15:07:09.000Z",
       "origine": "telegram-screenshot"
     },
     {
-      "id": "mx1z703etalp",
       "titolo": "Cioccolata calda",
       "categoria": "Dolci",
       "tag": [
@@ -91,12 +90,14 @@
       "ingredienti": "50 g di cacao amaro\n20 g di fecola di patate\n300 ml di latte (il mio di avena)\nZucchero o dolcificante a piacere, facoltativo\nPanna montata, cacao facoltativi",
       "procedimento": "Setacciate cacao e fecola in un pentolino antiaderente.\nAggiungete il latte poco alla volta, mescolando con una frusta per evitare grumi.\nSe volete, dolcificate a piacere.\nPortate sul fuoco e continuate a mescolare fino a raggiungere la densità che preferite: più a lungo la cuocete, più diventerà densa.\nIn totale basteranno circa cinque minuti.",
       "note": "✨ Trascritta in automatico: controlla che quantità e passaggi siano giusti.",
-      "stato": "da-catalogare",
+      "stato": "da-provare",
       "voto": 0,
       "ideale": false,
       "baseId": null,
+      "id": "mx1z703etalp",
       "creata": "2026-11-29T15:07:24.000Z",
-      "origine": "telegram-screenshot"
+      "origine": "telegram-screenshot",
+      "modificata": "2026-11-29T15:10:19.987Z"
     }
   ]
 }
