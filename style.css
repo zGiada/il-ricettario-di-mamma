@@ -99,12 +99,7 @@ button { font: inherit; color: inherit; }
 }
 .cerca:focus-within { box-shadow: var(--ombra), 0 0 0 3px var(--antico); }
 
-.filtri {
-  display: grid; gap: 10px; margin-top: 14px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-}
-.filtri label { display: grid; gap: 4px; font-size: .85rem; font-weight: 600; color: var(--tenue); padding-left: 4px; }
-.filtri select { margin-left: -4px; width: calc(100% + 4px); font-size: 1.0625rem; }
+select { margin-left: -4px; width: calc(100% + 4px); font-size: 1.0625rem; }
 select {
   width: 100%; min-height: 50px; padding: 12px 44px 12px 16px;
   border: 0; border-radius: 14px; appearance: none; -webkit-appearance: none;
@@ -113,6 +108,7 @@ select {
 }
 
 .avviso-catalogo {
+  text-decoration: none;
   display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px;
   padding: 12px 16px; border: 0; border-radius: var(--morbido);
   background: var(--profondo); color: #fff; text-align: left; font-weight: 600; cursor: pointer;
@@ -269,3 +265,49 @@ select {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* ---------- Tessere delle categorie ---------- */
+.tessere {
+  display: grid; gap: 10px; margin-top: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+}
+.tessera {
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 2px;
+  min-height: 104px; padding: 14px 16px; border-radius: 22px;
+  background: var(--carta); box-shadow: var(--ombra);
+  color: var(--prugna); text-decoration: none;
+  transition: transform .15s ease;
+}
+.tessera:active { transform: scale(.97); }
+.tessera strong { font-size: 1.15rem; line-height: 1.2; font-weight: 650; }
+.tessera span { font-size: .88rem; color: var(--tenue); }
+.tessera.preferite { background: var(--profondo); color: #fff; box-shadow: none; }
+.tessera.preferite span { color: rgba(255, 255, 255, .8); }
+.tessera.preferite .ico { width: 24px; height: 24px; margin-bottom: auto; fill: currentColor; }
+.tessera.tenue { background: transparent; box-shadow: inset 0 0 0 1.5px var(--linea); }
+
+/* ---------- Elenchi ---------- */
+.filtro-attivo { margin: -8px 0 4px; }
+.etichetta-attiva {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 6px 4px 14px; border-radius: 999px; background: var(--profondo); color: #fff; font-weight: 600;
+}
+.etichetta-attiva a { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; }
+.etichetta-attiva .ico { width: 18px; height: 18px; }
+.cuore-mini { margin-left: auto; color: var(--profondo); flex: none; }
+.cuore-mini .ico { width: 20px; height: 20px; fill: currentColor; }
+
+/* ---------- Dettaglio: cuore, categoria, etichette cliccabili ---------- */
+.tondo.cuore { color: var(--tenue); }
+.tondo.cuore.attivo { color: var(--profondo); background: var(--cipria); box-shadow: none; }
+.tondo.cuore.attivo .ico { fill: currentColor; }
+.categoria-ricetta {
+  display: inline-block; margin-top: 18px; color: var(--profondo); font-weight: 600; font-size: .95rem; text-decoration: none;
+}
+.categoria-ricetta + .titolo-ricetta { margin-top: 4px; }
+.tag a {
+  padding: 6px 14px; border-radius: 999px; background: var(--carta); box-shadow: inset 0 0 0 1.5px var(--linea);
+  font-size: .92rem; color: var(--prugna); text-decoration: none; transition: transform .15s ease;
+}
+.tag a:active { transform: scale(.95); }
+.tag { gap: 8px; }

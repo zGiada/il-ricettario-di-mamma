@@ -4,12 +4,6 @@
 
 const DATA_PATH = 'data/ricette.json';
 const WORKFLOW = 'telegram.yml';
-const STATI = {
-  'da-catalogare': 'Da catalogare',
-  'da-provare': 'Da provare',
-  'provata': 'Provata',
-  'preferita': 'Preferita',
-};
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -52,6 +46,8 @@ const ICO = {
   esterno: svg('<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'),
   spunta: svg('<path d="M20 6 9 17l-5-5"/>'),
   link: svg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'),
+  cuore: svg('<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>', 'ico-cuore'),
+  chiudi: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
   matita: svg('<path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"/>'),
 };
 
@@ -95,7 +91,6 @@ async function animaFreccia(btn) {
 /* ================= Dati ================= */
 
 let db = { versione: 1, categorie: [], ricette: [] };
-const filtro = { q: '', categoria: '', stato: '' };
 
 function normalizza(d) {
   const out = {
@@ -108,6 +103,7 @@ function normalizza(d) {
     ingredienti: '', procedimento: '', note: '', stato: 'da-provare', voto: 0,
     ideale: false, baseId: null, ...r,
     tag: Array.isArray(r.tag) ? r.tag : [],
+    preferita: !!(r.preferita || r.stato === 'preferita'),
   }));
   return out;
 }
@@ -283,49 +279,72 @@ async function conAttesa(btn, fn) {
 }
 
 const titoloOrdine = (a, b) => (a.titolo || '').localeCompare(b.titolo || '', 'it', { sensitivity: 'base' });
-const badge = stato => `<span class="stato stato-${esc(stato)}">${esc(STATI[stato] || stato)}</span>`;
 const barra = (sinistra, destra = '') => `<header class="barra">${sinistra}<span class="spazio"></span>${destra}</header>`;
 const indietro = (href = '#/') => `<a class="tondo" href="${href}" aria-label="Indietro">${ICO.indietro}</a>`;
 
-/* ================= Lista ================= */
+/* ================= Home: tessere delle categorie ================= */
 
-function filtra() {
-  const q = senzaAccenti(filtro.q.trim());
+const percorsoCategoria = (cat, tag) => `#/c/${encodeURIComponent(cat || '-')}${tag ? `/${encodeURIComponent(tag)}` : ''}`;
+let ultimaLista = '#/';
+let ricerca = '';
+
+function cercaRicette(q) {
+  const t = senzaAccenti(q.trim());
   return db.ricette
-    .filter(r => !filtro.categoria || r.categoria === filtro.categoria)
-    .filter(r => !filtro.stato || r.stato === filtro.stato)
-    .filter(r => !q || senzaAccenti([r.titolo, r.ingredienti, r.tag.join(' '), r.note, r.categoria].join(' ')).includes(q))
+    .filter(r => senzaAccenti([r.titolo, r.ingredienti, r.tag.join(' '), r.note, r.categoria].join(' ')).includes(t))
     .sort(titoloOrdine);
 }
 
-function scheda(r) {
+function scheda(r, { conCategoria = false } = {}) {
   const img = srcImmagine(r.immagine);
   const base = r.baseId && trova(r.baseId);
+  const sotto = [
+    conCategoria && (r.categoria || 'Senza categoria'),
+    base && `variante di ${base.titolo}`,
+    !conCategoria && !base && r.tag.slice(0, 3).join(', '),
+  ].filter(Boolean).join(', ');
   return `<li><a class="scheda" href="#/r/${esc(r.id)}">
     ${img ? `<img class="miniatura" src="${esc(img)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;miniatura vuota&quot;></span>'">` : '<span class="miniatura vuota"></span>'}
     <span class="scheda-testo">
       <strong>${r.ideale ? '<span class="stella" title="La mia versione">★</span> ' : ''}${esc(r.titolo || 'Senza titolo')}</strong>
-      <span class="sotto">${esc(r.categoria || 'Senza categoria')}${base ? `, variante di ${esc(base.titolo)}` : ''}</span>
-      ${badge(r.stato)}
-    </span></a></li>`;
+      ${sotto ? `<span class="sotto">${esc(sotto)}</span>` : ''}
+    </span>
+    ${r.preferita ? `<span class="cuore-mini" aria-label="Preferita">${ICO.cuore}</span>` : ''}
+  </a></li>`;
 }
 
-function aggiornaLista() {
-  const lista = filtra();
-  const filtrato = filtro.q || filtro.categoria || filtro.stato;
-  $('#lista').innerHTML = lista.length
-    ? lista.map(scheda).join('')
-    : `<li class="vuoto">${db.ricette.length ? 'Nessuna ricetta con questi filtri' : 'Il ricettario è vuoto. Aggiungi la prima ricetta con il +'}</li>`;
-  $('#conteggio').textContent = filtrato ? `${plurale(lista.length, 'ricetta', 'ricette')} trovate` : plurale(lista.length, 'ricetta', 'ricette');
-  const daCat = db.ricette.filter(r => r.stato === 'da-catalogare').length;
-  $('#avviso-catalogo').innerHTML = daCat && filtro.stato !== 'da-catalogare'
-    ? `<button class="avviso-catalogo" id="vai-catalogo"><span class="numero">${daCat}</span> ${daCat === 1 ? 'ricetta nuova da catalogare' : 'ricette nuove da catalogare'}</button>` : '';
-  const vai = $('#vai-catalogo');
-  if (vai) vai.onclick = () => { filtro.stato = 'da-catalogare'; filtro.categoria = ''; $('#f-stato').value = 'da-catalogare'; $('#f-cat').value = ''; aggiornaLista(); };
+const elencoSchede = (lista, opz) => lista.length
+  ? `<ul class="lista">${lista.map(r => scheda(r, opz)).join('')}</ul>`
+  : '<p class="vuoto">Nessuna ricetta qui.</p>';
+
+function tessere() {
+  const conteggio = c => db.ricette.filter(r => r.categoria === c && r.stato !== 'da-catalogare').length;
+  const preferite = db.ricette.filter(r => r.preferita).length;
+  const senza = db.ricette.filter(r => !r.categoria && r.stato !== 'da-catalogare').length;
+  const tessera = (href, nome, n, cls = '') =>
+    `<a class="tessera ${cls}" href="${href}"><strong>${esc(nome)}</strong><span>${plurale(n, 'ricetta', 'ricette')}</span></a>`;
+  return `<div class="tessere">
+    ${preferite ? `<a class="tessera preferite" href="#/preferite">${ICO.cuore}<strong>Le preferite</strong><span>${plurale(preferite, 'ricetta', 'ricette')}</span></a>` : ''}
+    ${db.categorie.filter(c => conteggio(c)).map(c => tessera(percorsoCategoria(c), c, conteggio(c))).join('')}
+    ${senza ? tessera(percorsoCategoria(''), 'Senza categoria', senza, 'tenue') : ''}
+  </div>`;
 }
 
-function vistaLista() {
-  const opz = (val, lab, sel) => `<option value="${esc(val)}" ${val === sel ? 'selected' : ''}>${esc(lab)}</option>`;
+function aggiornaHome() {
+  const cont = $('#contenuto-home');
+  if (ricerca.trim()) {
+    const trovate = cercaRicette(ricerca);
+    cont.innerHTML = `<p class="conteggio">${plurale(trovate.length, 'ricetta trovata', 'ricette trovate')}</p>${elencoSchede(trovate, { conCategoria: true })}`;
+  } else {
+    const nuove = db.ricette.filter(r => r.stato === 'da-catalogare').length;
+    cont.innerHTML = `
+      ${nuove ? `<a class="avviso-catalogo" href="#/nuove"><span class="numero">${nuove}</span> ${nuove === 1 ? 'ricetta nuova da sistemare' : 'ricette nuove da sistemare'}</a>` : ''}
+      ${db.ricette.length ? tessere() : '<p class="vuoto">Il ricettario è vuoto. Aggiungi la prima ricetta con il +</p>'}`;
+  }
+}
+
+function vistaHome() {
+  ultimaLista = '#/';
   app.innerHTML = `
     <header class="testata">
       <span class="logo">${ICO.cappello}</span>
@@ -336,20 +355,12 @@ function vistaLista() {
       <h1>Il ricettario di mamma</h1>
     </header>
     ${!cfg.puoModificare ? '<p class="nota-info">Puoi solo sfogliare. Per aggiungere ricette inserisci il token nelle <a href="#/impostazioni">Impostazioni</a>.</p>' : ''}
-    <label class="cerca">${ICO.cerca}<input id="q" type="search" placeholder="Cerca una ricetta" value="${esc(filtro.q)}" autocomplete="off" aria-label="Cerca"></label>
-    <div class="filtri">
-      <label>Categoria<select id="f-cat">${opz('', 'Tutte', filtro.categoria)}${db.categorie.map(c => opz(c, c, filtro.categoria)).join('')}</select></label>
-      <label>Stato<select id="f-stato">${opz('', 'Tutti', filtro.stato)}${Object.entries(STATI).map(([k, v]) => opz(k, v, filtro.stato)).join('')}</select></label>
-    </div>
-    <div id="avviso-catalogo"></div>
-    <p class="conteggio" id="conteggio"></p>
-    <ul class="lista" id="lista"></ul>
+    <label class="cerca">${ICO.cerca}<input id="q" type="search" placeholder="Cerca una ricetta" value="${esc(ricerca)}" autocomplete="off" aria-label="Cerca in tutte le ricette"></label>
+    <div id="contenuto-home"></div>
     ${cfg.puoModificare ? `<a class="fab" href="#/aggiungi" aria-label="Aggiungi una ricetta">${ICO.piu}</a>` : ''}`;
 
-  aggiornaLista();
-  $('#q').addEventListener('input', e => { filtro.q = e.target.value; aggiornaLista(); });
-  $('#f-cat').onchange = e => { filtro.categoria = e.target.value; aggiornaLista(); anima($('#lista'), { opacity: [0.4, 1] }, { duration: 0.2 }); };
-  $('#f-stato').onchange = e => { filtro.stato = e.target.value; aggiornaLista(); anima($('#lista'), { opacity: [0.4, 1] }, { duration: 0.2 }); };
+  aggiornaHome();
+  $('#q').addEventListener('input', e => { ricerca = e.target.value; aggiornaHome(); });
   const imp = $('#importa');
   if (imp) {
     imp.onclick = () => importaDaTelegram();
@@ -357,24 +368,33 @@ function vistaLista() {
   }
 }
 
-let importazioneInCorso = false;
-async function importaDaTelegram() {
-  if (importazioneInCorso) return toast('Sto già importando, un attimo');
-  importazioneInCorso = true;
-  const prima = new Set(db.ricette.map(r => r.id));
-  const btn = $('#importa');
-  if (btn) { btn.classList.add('occupato'); animaFreccia(btn); }
-  toast('Controllo il gruppo Telegram, ci vuole circa un minuto');
-  try {
-    await avviaImportazione();
-    const nuove = db.ricette.filter(r => !prima.has(r.id)).length;
-    toast(nuove ? `${plurale(nuove, 'ricetta nuova', 'ricette nuove')} da catalogare` : 'Nessuna ricetta nuova nel gruppo');
-  } catch (e) {
-    toast(e.message, true);
-  } finally {
-    importazioneInCorso = false;
-    if (!location.hash || location.hash === '#/') { vistaLista(); }
-  }
+/* ================= Elenchi: categoria (+ etichetta), nuove, preferite ================= */
+
+function vistaElenco({ titolo, sottotitolo = '', lista, indietroA = '#/', vuoto = 'Nessuna ricetta qui.', togliFiltro = '' }) {
+  ultimaLista = location.hash || '#/';
+  app.innerHTML = `
+    ${barra(indietro(indietroA))}
+    <h2 class="titolo-pagina">${esc(titolo)}</h2>
+    ${sottotitolo ? `<p class="filtro-attivo"><span class="etichetta-attiva">${esc(sottotitolo)}${togliFiltro ? `<a href="${togliFiltro}" aria-label="Mostra tutta la categoria">${ICO.chiudi}</a>` : ''}</span></p>` : ''}
+    <p class="conteggio">${plurale(lista.length, 'ricetta', 'ricette')}</p>
+    ${lista.length ? `<ul class="lista">${lista.map(r => scheda(r)).join('')}</ul>` : `<p class="vuoto">${vuoto}</p>`}
+    ${cfg.puoModificare ? `<a class="fab" href="#/aggiungi" aria-label="Aggiungi una ricetta">${ICO.piu}</a>` : ''}`;
+}
+
+function vistaCategoria(catCod, tagCod) {
+  const cat = catCod === '-' ? '' : catCod;
+  const tag = tagCod || '';
+  const conTag = r => !tag || r.tag.some(t => senzaAccenti(t) === senzaAccenti(tag));
+  const lista = db.ricette
+    .filter(r => (r.categoria || '') === cat && r.stato !== 'da-catalogare' && conTag(r))
+    .sort(titoloOrdine);
+  vistaElenco({
+    titolo: cat || 'Senza categoria',
+    sottotitolo: tag,
+    togliFiltro: tag ? percorsoCategoria(cat) : '',
+    lista,
+    indietroA: tag ? percorsoCategoria(cat) : '#/',
+  });
 }
 
 /* ================= Dettaglio ================= */
@@ -391,16 +411,16 @@ function vistaRicetta(id) {
     r.tempo && `<span>${ICO.orologio}${esc(r.tempo)}</span>`,
     r.porzioni && `<span>${ICO.persone}${esc(r.porzioni)}</span>`,
   ].filter(Boolean);
+  const cuore = mod
+    ? `<button class="tondo cuore ${r.preferita ? 'attivo' : ''}" id="cuore" aria-pressed="${!!r.preferita}" aria-label="${r.preferita ? 'Togli dalle preferite' : 'Aggiungi alle preferite'}">${ICO.cuore}</button>`
+    : '';
 
   app.innerHTML = `
-    ${barra(indietro(), `<span class="barra-titolo">${esc(r.categoria || '')}</span>`)}
+    ${barra(indietro(ultimaLista), cuore)}
     ${img ? `<img class="copertina" src="${esc(img)}" alt="" onerror="this.remove()">` : ''}
-    <h2 class="titolo-ricetta">${esc(r.titolo || 'Senza titolo')}</h2>
-    <div class="etichette">
-      ${badge(r.stato)}
-      ${r.ideale ? '<span class="stato stato-ideale">★ La mia versione</span>' : ''}
-      ${r.voto ? `<span class="voto" aria-label="Voto ${r.voto} su 5">${'★'.repeat(r.voto)}<span class="spento">${'★'.repeat(5 - r.voto)}</span></span>` : ''}
-    </div>
+    ${r.categoria ? `<a class="categoria-ricetta" href="${percorsoCategoria(r.categoria)}">${esc(r.categoria)}</a>` : ''}
+    <h2 class="titolo-ricetta">${r.ideale ? '<span class="stella">★</span> ' : ''}${esc(r.titolo || 'Senza titolo')}</h2>
+    ${r.ideale ? '<p class="piccolo">La mia versione</p>' : ''}
     ${base ? `<p class="variante-di">Variante di <a href="#/r/${esc(base.id)}">${esc(base.titolo)}</a></p>` : ''}
 
     ${r.stato === 'da-catalogare' && mod ? `
@@ -411,7 +431,7 @@ function vistaRicetta(id) {
       </section>` : ''}
 
     ${info.length ? `<p class="info">${info.join('')}</p>` : ''}
-    ${r.tag.length ? `<p class="tag">${r.tag.map(t => `<span>${esc(t)}</span>`).join('')}</p>` : ''}
+    ${r.tag.length ? `<p class="tag">${r.tag.map(t => `<a href="${r.categoria ? percorsoCategoria(r.categoria, t) : `#/t/${encodeURIComponent(t)}`}">${esc(t)}</a>`).join('')}</p>` : ''}
     ${fonte ? `<a class="bottone secondario" href="${esc(fonte)}" target="_blank" rel="noopener">${ICO.esterno}Apri la ricetta originale</a>` : ''}
 
     ${r.ingredienti ? `
@@ -427,10 +447,11 @@ function vistaRicetta(id) {
       </section>` : ''}
     ${r.note ? `<section class="sezione"><h3>Note</h3><p class="note">${esc(r.note)}</p></section>` : ''}
 
+    ${varianti.length || mod ? `
     <section class="sezione">
       <h3>Varianti</h3>
-      ${varianti.length ? `<ul class="lista">${varianti.map(scheda).join('')}</ul>` : '<p class="piccolo">Ancora nessuna variante.</p>'}
-    </section>
+      ${varianti.length ? `<ul class="lista">${varianti.map(v => scheda(v)).join('')}</ul>` : '<p class="piccolo">Ancora nessuna variante.</p>'}
+    </section>` : ''}
 
     ${mod ? `
       <div class="azioni">
@@ -446,13 +467,32 @@ function vistaRicetta(id) {
     if (fatto) anima($('.casella', b), { transform: ['scale(.6)', 'scale(1.15)', 'scale(1)'] }, { duration: 0.3 });
   });
 
+  const btnCuore = $('#cuore');
+  if (btnCuore) btnCuore.onclick = async () => {
+    const nuovo = !r.preferita;
+    r.preferita = nuovo; // risposta immediata, poi salvo
+    btnCuore.classList.toggle('attivo', nuovo);
+    btnCuore.setAttribute('aria-pressed', String(nuovo));
+    anima($('svg', btnCuore), { transform: ['scale(1)', 'scale(1.35)', 'scale(1)'] }, { duration: 0.35 });
+    try {
+      await salva(d => { const x = d.ricette.find(y => y.id === id); if (x) x.preferita = nuovo; }, `${nuovo ? 'Preferita' : 'Non più preferita'}: ${r.titolo}`);
+      toast(nuovo ? 'Aggiunta alle preferite' : 'Tolta dalle preferite');
+    } catch (e) {
+      r.preferita = !nuovo;
+      btnCuore.classList.toggle('attivo', !nuovo);
+      toast(e.message, true);
+    }
+  };
+
   $$('[data-catalogo]').forEach(b => b.onclick = () => conAttesa(b, async () => {
     await salva(d => {
       const x = d.ricette.find(y => y.id === id);
-      if (x) Object.assign(x, { categoria: b.dataset.catalogo, stato: 'da-provare', modificata: new Date().toISOString() });
+      if (x) Object.assign(x, { categoria: b.dataset.catalogo, stato: 'catalogata', modificata: new Date().toISOString() });
     }, `Catalogata: ${r.titolo}`);
     toast(`Messa in ${b.dataset.catalogo}`);
-    vistaRicetta(id);
+    const altre = db.ricette.filter(x => x.stato === 'da-catalogare');
+    if (altre.length && ultimaLista === '#/nuove') location.hash = '#/nuove';
+    else vistaRicetta(id);
   }));
 
   const ideale = $('#ideale');
@@ -471,10 +511,31 @@ function vistaRicetta(id) {
         d.ricette.forEach(x => { if (x.baseId === id) x.baseId = null; });
       }, `Eliminata: ${r.titolo}`);
       toast('Ricetta eliminata');
-      location.hash = '#/';
+      location.hash = ultimaLista;
     });
   };
 }
+
+let importazioneInCorso = false;
+async function importaDaTelegram() {
+  if (importazioneInCorso) return toast('Sto già importando, un attimo');
+  importazioneInCorso = true;
+  const prima = new Set(db.ricette.map(r => r.id));
+  const btn = $('#importa');
+  if (btn) { btn.classList.add('occupato'); animaFreccia(btn); }
+  toast('Controllo il gruppo Telegram, ci vuole circa un minuto');
+  try {
+    await avviaImportazione();
+    const nuove = db.ricette.filter(r => !prima.has(r.id)).length;
+    toast(nuove ? `${plurale(nuove, 'ricetta nuova', 'ricette nuove')} da catalogare` : 'Nessuna ricetta nuova nel gruppo');
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    importazioneInCorso = false;
+    if (!location.hash || location.hash === '#/') vistaHome();
+  }
+}
+
 
 /* ================= Aggiungi (da link o a mano) ================= */
 
@@ -540,10 +601,11 @@ function vistaModulo(modo, id) {
   } else if (modo === 'variante') {
     const base = trova(id);
     if (!base) return vistaNonTrovata();
-    r = { ...base, id: null, titolo: `${base.titolo} (variante)`, baseId: base.id, ideale: false, stato: 'da-provare', voto: 0, tag: [...base.tag] };
+    r = { ...base, id: null, titolo: `${base.titolo} (variante)`, baseId: base.id, ideale: false, preferita: false, stato: 'catalogata', tag: [...base.tag] };
   } else {
-    r = { id: null, titolo: '', categoria: filtro.categoria, tag: [], fonte: '', immagine: '', tempo: '', porzioni: '',
-      ingredienti: '', procedimento: '', note: '', stato: 'da-provare', voto: 0, ideale: false, baseId: null };
+    const daCategoria = decodeURIComponent((ultimaLista.match(/^#\/c\/([^/]+)/) || [])[1] || '');
+    r = { id: null, titolo: '', categoria: daCategoria === '-' ? '' : daCategoria, tag: [], fonte: '', immagine: '', tempo: '', porzioni: '',
+      ingredienti: '', procedimento: '', note: '', stato: 'catalogata', ideale: false, baseId: null };
     const condiviso = JSON.parse(sessionStorage.getItem('condiviso') || 'null');
     sessionStorage.removeItem('condiviso');
     if (condiviso) Object.assign(r, daCondivisione(condiviso));
@@ -568,11 +630,8 @@ function vistaModulo(modo, id) {
         <label>Porzioni<input name="porzioni" value="${esc(r.porzioni)}" placeholder="4 persone"></label>
       </div>
       <label>Note <small>${r.baseId ? 'cosa cambia in questa variante?' : 'consigli, varianti, conservazione'}</small><textarea name="note" rows="4">${esc(r.note)}</textarea></label>
-      <label>Etichette <small>separate da virgola, per esempio: veloce, senza forno</small><input name="tag" value="${esc(r.tag.join(', '))}"></label>
-      <div class="affiancati">
-        <label>Stato<select name="stato">${Object.entries(STATI).map(([k, v]) => opz(k, v, r.stato)).join('')}</select></label>
-        <label>Voto<select name="voto">${[0, 1, 2, 3, 4, 5].map(n => opz(String(n), n ? '★'.repeat(n) : 'Nessuno', String(r.voto || 0))).join('')}</select></label>
-      </div>
+      <label>Etichette <small>separate da virgola, per esempio: risotto, pasta fresca, veloce. Toccandole nella ricetta trovi le altre uguali</small><input name="tag" value="${esc(r.tag.join(', '))}"></label>
+      <label class="spunta"><input type="checkbox" name="preferita" ${r.preferita ? 'checked' : ''}> Tra le preferite</label>
       <label class="spunta"><input type="checkbox" name="ideale" ${r.ideale ? 'checked' : ''}> È la mia versione ideale</label>
       <label>È una variante di
         <select name="baseId">${opz('', 'No, è una ricetta a sé', r.baseId || '')}${altre.map(x => opz(x.id, x.titolo, r.baseId || '')).join('')}</select></label>
@@ -590,7 +649,8 @@ function vistaModulo(modo, id) {
       tag: v('tag').split(',').map(t => t.trim()).filter(Boolean),
       fonte: v('fonte'), immagine: v('immagine'), tempo: v('tempo'), porzioni: v('porzioni'),
       ingredienti: v('ingredienti'), procedimento: v('procedimento'), note: v('note'),
-      stato: v('stato') || 'da-provare', voto: Number(v('voto')) || 0,
+      stato: dati_stato(r, v('categoria')),
+      preferita: f.get('preferita') === 'on',
       ideale: f.get('ideale') === 'on', baseId: v('baseId') || null,
       modificata: new Date().toISOString(),
     };
@@ -607,6 +667,12 @@ function vistaModulo(modo, id) {
       location.hash = `#/r/${idSalvato}`;
     });
   };
+}
+
+/** Una ricetta "da sistemare" esce dalla casella appena le si dà una categoria. */
+function dati_stato(r, categoria) {
+  if (r.stato === 'da-catalogare' && !categoria) return 'da-catalogare';
+  return r.stato === 'da-catalogare' ? 'catalogata' : (r.stato || 'catalogata');
 }
 
 /** Precompila il modulo con ciò che arriva da "Condividi" senza link (solo testo). */
@@ -671,12 +737,17 @@ function vistaNonTrovata() {
 function instrada() {
   const [, rotta = '', id] = location.hash.split('/');
   window.scrollTo(0, 0);
+  const parti = location.hash.split('/').map(x => { try { return decodeURIComponent(x); } catch { return x; } });
   if (rotta === 'r') vistaRicetta(id);
+  else if (rotta === 'c') vistaCategoria(parti[2] || '-', parti[3]);
+  else if (rotta === 't') vistaElenco({ titolo: parti[2] || '', lista: db.ricette.filter(r => r.tag.some(t => senzaAccenti(t) === senzaAccenti(parti[2] || ''))).sort(titoloOrdine) });
+  else if (rotta === 'nuove') vistaElenco({ titolo: 'Ricette nuove da sistemare', lista: db.ricette.filter(r => r.stato === 'da-catalogare').sort(titoloOrdine), vuoto: 'Tutte sistemate.' });
+  else if (rotta === 'preferite') vistaElenco({ titolo: 'Le preferite', lista: db.ricette.filter(r => r.preferita).sort(titoloOrdine), vuoto: 'Tocca il cuore in una ricetta per aggiungerla qui.' });
   else if (rotta === 'modifica' || rotta === 'variante') vistaModulo(rotta, id);
   else if (rotta === 'nuova') vistaModulo('nuova');
   else if (rotta === 'aggiungi') vistaAggiungi();
   else if (rotta === 'impostazioni') vistaImpostazioni();
-  else vistaLista();
+  else vistaHome();
   entra(app);
 }
 

@@ -1,6 +1,6 @@
 // Service worker minimo: rende l'app installabile e la fa aprire anche senza rete.
 // Strategia "prima la rete": mostra sempre la versione più recente, usa la cache solo se offline.
-const CACHE = 'ricette-v3';
+const CACHE = 'ricette-v4';
 const BASE = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icone/icona-192.png', 'vendor/motion.min.js', 'font/caveat-600.woff2'];
 
 self.addEventListener('install', e => {
