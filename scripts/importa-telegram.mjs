@@ -114,7 +114,9 @@ for (const u of aggiornamenti) {
   if (testo.startsWith('/')) continue; // comandi al bot
 
   const quando = new Date(m.date * 1000).toISOString();
-  const foto = m.photo?.length ? fotoMigliore(m.photo) : null;
+  // Foto normale, oppure immagine inviata "come file" (senza compressione)
+  const foto = m.photo?.length ? fotoMigliore(m.photo)
+    : m.document?.mime_type?.startsWith('image/') ? m.document : null;
 
   // Foto successive di un album già importato: aggiungo solo l'eventuale didascalia
   const gia = m.media_group_id && album.get(m.media_group_id);
