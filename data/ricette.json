@@ -53,7 +53,7 @@
     },
     {
       "id": "mx1yvlqohfeg",
-      "titolo": "Ricetta da Telegram (foto)",
+      "titolo": "Screenshot in attesa di trascrizione",
       "categoria": "",
       "tag": [],
       "fonte": "",
@@ -62,13 +62,20 @@
       "porzioni": "",
       "ingredienti": "",
       "procedimento": "",
-      "note": "",
+      "note": "⏳ Trascrizione in attesa: il servizio era occupato, riprovo da sola alla prossima importazione.",
       "stato": "da-catalogare",
       "voto": 0,
       "ideale": false,
       "baseId": null,
       "creata": "2026-11-29T14:58:52.000Z",
-      "origine": "telegram"
+      "origine": "telegram-screenshot",
+      "trascrizione": {
+        "immagini": [
+          "data/immagini/mx1yvlqohfeg.jpg"
+        ],
+        "testo": "",
+        "tentativi": 1
+      }
     }
   ]
 }

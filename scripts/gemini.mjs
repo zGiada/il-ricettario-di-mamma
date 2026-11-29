@@ -3,7 +3,8 @@
 // Facoltativo: la variabile GEMINI_MODEL per scegliere un modello diverso.
 
 const KEY = process.env.GEMINI_API_KEY?.trim();
-const MODELLO = process.env.GEMINI_MODEL?.trim() || 'gemini-flash-latest';
+// Se un modello è sovraccarico o non disponibile si passa al successivo
+const MODELLI = [...new Set([process.env.GEMINI_MODEL?.trim(), 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash'].filter(Boolean))];
 
 export const aiDisponibile = !!KEY;
 
@@ -42,23 +43,63 @@ Ignora testo che non riguarda la ricetta (pubblicità, commenti, menu del sito, 
 const lista = v => (Array.isArray(v) ? v : []).map(x => String(x ?? '').trim()).filter(Boolean);
 const stringa = v => String(v ?? '').trim();
 
-async function chiama(parts, conSchema) {
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODELLO)}:generateContent`, {
+const attendi = ms => new Promise(r => setTimeout(r, ms));
+
+// Configurazioni dalla più ricca alla più semplice: se un modello rifiuta un parametro (errore 400) si prova la successiva
+const CONFIGURAZIONI = [
+  { responseMimeType: 'application/json', responseSchema: SCHEMA, thinkingConfig: { thinkingLevel: 'low' } },
+  { responseMimeType: 'application/json', responseSchema: SCHEMA },
+  { responseMimeType: 'application/json' },
+];
+
+async function chiamaModello(modello, parts, config) {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modello)}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts }],
-      generationConfig: { responseMimeType: 'application/json', ...(conSchema ? { responseSchema: SCHEMA } : {}) },
-    }),
-    signal: AbortSignal.timeout(120000),
+    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: config }),
+    signal: AbortSignal.timeout(90000),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const e = new Error(`Gemini ${r.status}: ${j.error?.message || 'errore sconosciuto'}`);
+    const e = new Error(`Gemini ${r.status} (${modello}): ${j.error?.message || 'errore sconosciuto'}`);
     e.status = r.status;
     throw e;
   }
-  return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+  const testo = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+  if (!testo) { const e = new Error(`Gemini (${modello}): risposta vuota`); e.status = 503; throw e; }
+  return testo;
+}
+
+/** Prova i modelli in ordine; su sovraccarico (429/500/503) o timeout riprova con attese crescenti. */
+async function chiama(parts) {
+  let ultimo;
+  const scadenza = Date.now() + 4 * 60 * 1000; // non più di 4 minuti in tutto, poi si riprova alla prossima importazione
+  for (const modello of MODELLI) {
+    if (Date.now() > scadenza) break;
+    let c = 0;
+    for (let tentativo = 0; tentativo < 3 && c < CONFIGURAZIONI.length;) {
+      try {
+        return await chiamaModello(modello, parts, CONFIGURAZIONI[c]);
+      } catch (e) {
+        ultimo = e;
+        const timeout = e.name === 'TimeoutError' || e.name === 'AbortError';
+        if (e.status === 400) { c++; continue; }                 // parametro non supportato: config più semplice
+        if (e.status === 404 || e.status === 403 || timeout) {    // non disponibile o troppo lento: il prossimo
+          if (timeout) console.log(`  · Timeout (${modello}): provo un altro modello…`);
+          break;
+        }
+        if (Date.now() > scadenza) break;
+        if (e.status === 429 || e.status >= 500) {
+          console.log(`  · ${e.message.slice(0, 120)}: riprovo…`);
+          tentativo++;
+          if (tentativo < 3) await attendi(5000 * tentativo);
+          continue;
+        }
+        throw e;
+      }
+    }
+  }
+  throw ultimo || new Error('Gemini non disponibile');
 }
 
 /**
@@ -73,13 +114,7 @@ export async function leggiRicettaConAI({ immagini = [], testo = '', categorie =
     parts.push({ inlineData: { mimeType: im.mime, data: im.buffer.toString('base64') } });
   }
 
-  let risposta;
-  try {
-    risposta = await chiama(parts, true);
-  } catch (e) {
-    if (e.status !== 400) throw e;
-    risposta = await chiama(parts, false); // alcuni modelli non accettano lo schema: riprovo senza
-  }
+  const risposta = await chiama(parts);
 
   const d = JSON.parse(risposta.replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '').trim());
   const out = {

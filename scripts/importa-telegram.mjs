@@ -11,7 +11,7 @@
 //   LINK_DA_IMPORTARE   (facoltativa) link da importare
 //   ID_RICHIESTA        (facoltativa) id da dare alla ricetta importata dal link
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises';
 import { estraiRicetta, indovinaCategoria, titoloDaUrl, normalizzaUrl } from './estrai-ricetta.mjs';
 import { aiDisponibile, leggiRicettaConAI } from './gemini.mjs';
 
@@ -24,6 +24,8 @@ const FILE_STATO = 'data/telegram-stato.json';
 const CARTELLA_FOTO = 'data/immagini';
 const UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
 const AVVISO_AI = '✨ Trascritta in automatico: controlla che quantità e passaggi siano giusti.';
+const AVVISO_ATTESA = '⏳ Trascrizione in attesa: il servizio era occupato, riprovo da sola alla prossima importazione.';
+const MAX_TENTATIVI = 6;
 
 /* ---------------- Utilità ---------------- */
 
@@ -83,9 +85,9 @@ async function scaricaFile(file) {
   return { buffer: Buffer.from(await r.arrayBuffer()), ext, mime };
 }
 
-async function salvaFoto({ buffer, ext }, id) {
+async function salvaFoto({ buffer, ext }, id, n = 0) {
   await mkdir(CARTELLA_FOTO, { recursive: true });
-  const percorso = `${CARTELLA_FOTO}/${id}.${ext}`;
+  const percorso = `${CARTELLA_FOTO}/${id}${n ? `-${n}` : ''}.${ext}`;
   await writeFile(percorso, buffer);
   return percorso;
 }
@@ -166,6 +168,7 @@ async function daFotoOTesto({ foto = [], testo = '', quando }) {
   const immagini = [];
   for (const f of foto.slice(0, 6)) immagini.push(await scaricaFile(f));
 
+  let inAttesa = false;
   if (aiDisponibile && (immagini.length || testo.length > 150)) {
     try {
       const ai = await leggiRicettaConAI({ immagini, testo, categorie: db.categorie });
@@ -180,8 +183,24 @@ async function daFotoOTesto({ foto = [], testo = '', quando }) {
       }
       console.log('  · L\'AI non ha trovato una ricetta: salvo il messaggio così com\'è');
     } catch (e) {
-      console.log(`  ⚠ Trascrizione non riuscita (${e.message}): salvo il messaggio così com'è`);
+      console.log(`  ⚠ Trascrizione non riuscita (${e.message})`);
+      inAttesa = immagini.length > 0; // Gemini sovraccarico o irraggiungibile: riproverò alle prossime importazioni
     }
+  }
+
+  if (inAttesa) {
+    const r = ricettaVuota({
+      titolo: primaRiga(testo) || 'Screenshot in attesa di trascrizione',
+      note: [AVVISO_ATTESA, testo.trim()].filter(Boolean).join('\n\n'),
+      origine: 'telegram-screenshot',
+      creata: quando,
+    });
+    const percorsi = [];
+    for (const [i, im] of immagini.entries()) percorsi.push(await salvaFoto(im, r.id, i));
+    r.immagine = percorsi[0];
+    r.trascrizione = { immagini: percorsi, testo, tentativi: 1 };
+    console.log('  ⏳ Salvato in attesa: riproverò a trascriverlo alla prossima importazione');
+    return r;
   }
 
   const r = ricettaVuota({
@@ -194,10 +213,49 @@ async function daFotoOTesto({ foto = [], testo = '', quando }) {
   return r;
 }
 
+/** Riprova a trascrivere gli screenshot rimasti in attesa. Restituisce quante ricette ha cambiato. */
+async function riprovaTrascrizioni() {
+  if (!aiDisponibile) return 0;
+  let cambiate = 0;
+  const inAttesa = db.ricette.filter(r => r.trascrizione?.immagini?.length).slice(0, 3);
+  for (const r of inAttesa) {
+    const t = r.trascrizione;
+    try {
+      const immagini = [];
+      for (const p of t.immagini) {
+        const ext = p.split('.').pop();
+        immagini.push({ buffer: await readFile(p), mime: { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[ext] || 'image/jpeg' });
+      }
+      const ai = await leggiRicettaConAI({ immagini, testo: t.testo || '', categorie: db.categorie });
+      if (ai?.e_ricetta) {
+        Object.assign(r, campiDaAI(ai), { immagine: '', note: [AVVISO_AI, ai.note].filter(Boolean).join('\n\n') });
+        delete r.trascrizione;
+        for (const p of t.immagini) await unlink(p).catch(() => {});
+        console.log(`  ✨ Trascritta ora: ${r.titolo}`);
+      } else {
+        delete r.trascrizione;
+        r.note = String(r.note || '').replace(AVVISO_ATTESA, '').trim();
+        console.log(`  · Nello screenshot "${r.titolo}" l'AI non ha trovato una ricetta: resta la foto`);
+      }
+      cambiate++;
+    } catch (e) {
+      t.tentativi = (t.tentativi || 1) + 1;
+      if (t.tentativi >= MAX_TENTATIVI) {
+        delete r.trascrizione;
+        r.note = String(r.note || '').replace(AVVISO_ATTESA, 'Trascrizione automatica non riuscita: la ricetta resta come foto.').trim();
+      }
+      console.log(`  ⚠ Ancora niente per "${r.titolo}" (tentativo ${t.tentativi}): ${e.message.slice(0, 120)}`);
+      cambiate++;
+    }
+  }
+  return cambiate;
+}
+
 /* ---------------- Esecuzione ---------------- */
 
 const aggiunte = [];
 let stato = null;
+let modificate = 0;
 
 if (LINK) {
   // ----- Modalità link (dal pulsante + dell'app) -----
@@ -229,6 +287,8 @@ if (LINK) {
 
   if (!aggiornamenti.length) {
     console.log('Nessun messaggio nuovo. Il bot vede solo i messaggi arrivati dopo il suo ingresso nel gruppo.');
+    modificate = await riprovaTrascrizioni();
+    if (modificate) await writeFile(FILE_DATI, JSON.stringify(db, null, 2) + '\n');
     process.exit(0);
   }
 
@@ -290,10 +350,11 @@ if (LINK) {
   }
 
   stato.offset = aggiornamenti.at(-1).update_id + 1;
+  modificate = await riprovaTrascrizioni();
 }
 
 db.ricette.push(...aggiunte);
-if (aggiunte.length) await writeFile(FILE_DATI, JSON.stringify(db, null, 2) + '\n');
+if (aggiunte.length || modificate) await writeFile(FILE_DATI, JSON.stringify(db, null, 2) + '\n');
 if (stato) await writeFile(FILE_STATO, JSON.stringify(stato, null, 2) + '\n');
 
 console.log(`Importate ${aggiunte.length} ricette.`);
