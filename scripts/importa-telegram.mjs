@@ -228,7 +228,11 @@ async function riprovaTrascrizioni() {
       }
       const ai = await leggiRicettaConAI({ immagini, testo: t.testo || '', categorie: db.categorie });
       if (ai?.e_ricetta) {
-        Object.assign(r, campiDaAI(ai), { immagine: '', note: [AVVISO_AI, ai.note].filter(Boolean).join('\n\n') });
+        // tolgo la foto solo se era lo screenshot stesso (non una copertina scelta a mano nel frattempo)
+        Object.assign(r, campiDaAI(ai), {
+          immagine: t.immagini.includes(r.immagine) ? '' : r.immagine,
+          note: [AVVISO_AI, ai.note].filter(Boolean).join('\n\n'),
+        });
         delete r.trascrizione;
         for (const p of t.immagini) await unlink(p).catch(() => {});
         console.log(`  ✨ Trascritta ora: ${r.titolo}`);

@@ -330,3 +330,18 @@ select {
 .modulo .avanzate[open] { gap: 16px; }
 .esterno > .piccolo { margin-top: 0; }
 .modulo details.avanzate > label { margin-bottom: 14px; }
+
+/* ---------- Foto di copertina nel modulo ---------- */
+.campo-foto { display: grid; gap: 10px; }
+.etichetta-campo { font-weight: 600; font-size: .95rem; }
+.anteprima-foto {
+  display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: 18px; overflow: hidden;
+  background: var(--cipria);
+}
+.anteprima-foto img { width: 100%; height: 100%; object-fit: cover; }
+.senza-foto { color: var(--tenue); font-size: .95rem; }
+.azioni-foto { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
+.azioni-foto .bottone { margin-top: 0; }
+.azioni-foto .bottone[hidden] { display: none; }
+.campo-foto .avanzate summary { font-size: .92rem; }
+.azioni-foto label.bottone { display: flex; font-size: 1.0625rem; font-weight: 600; }

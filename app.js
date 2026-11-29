@@ -48,6 +48,7 @@ const ICO = {
   link: svg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'),
   cuore: svg('<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>', 'ico-cuore'),
   chiudi: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
+  foto: svg('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'),
   matita: svg('<path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"/>'),
 };
 
@@ -239,7 +240,9 @@ const righe = s => String(s ?? '').split('\n').map(x => x.trim()).filter(Boolean
 const urlSicuro = u => (/^https?:\/\//i.test(u || '') ? u : '');
 const plurale = (n, uno, tanti) => `${n} ${n === 1 ? uno : tanti}`;
 
+const anteprime = {}; // foto appena caricate: le mostro subito, senza aspettare GitHub
 function srcImmagine(p) {
+  if (anteprime[p]) return anteprime[p];
   if (/^https?:\/\//i.test(p || '')) return p;
   if (/^data\/immagini\/[\w.-]+$/.test(p || '') && cfg.owner) {
     return `https://raw.githubusercontent.com/${cfg.owner}/${cfg.repo}/HEAD/${p}`;
@@ -586,6 +589,53 @@ function vistaAggiungi() {
   };
 }
 
+/* ================= Foto di copertina ================= */
+
+/** Riduce la foto (lato lungo max 1400 px, JPEG) così il caricamento è veloce e la repo resta leggera. */
+async function riduciFoto(file) {
+  let sorgente = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
+  if (!sorgente) {
+    sorgente = new Image();
+    sorgente.src = URL.createObjectURL(file);
+    await sorgente.decode();
+  }
+  const k = Math.min(1, 1400 / Math.max(sorgente.width, sorgente.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(sorgente.width * k);
+  c.height = Math.round(sorgente.height * k);
+  c.getContext('2d').drawImage(sorgente, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+  if (!blob) throw new Error('Non riesco a leggere questa foto, prova con un\'altra');
+  return blob;
+}
+
+const blobInBase64 = blob => new Promise((ok, ko) => {
+  const fr = new FileReader();
+  fr.onload = () => ok(String(fr.result).split(',')[1]);
+  fr.onerror = () => ko(new Error('Non riesco a leggere la foto'));
+  fr.readAsDataURL(blob);
+});
+
+async function caricaFoto(blob, titolo) {
+  const percorso = `data/immagini/${nuovoId()}.jpg`;
+  await gh(`/contents/${percorso}`, {
+    method: 'PUT',
+    body: JSON.stringify({ message: `Foto: ${titolo}`, content: await blobInBase64(blob) }),
+  });
+  anteprime[percorso] = URL.createObjectURL(blob);
+  return percorso;
+}
+
+/** Cancella dalla repo una foto che nessuna ricetta usa più (se non riesce, pazienza). */
+async function eliminaFotoOrfana(percorso) {
+  if (!/^data\/immagini\/[\w.-]+$/.test(percorso || '')) return;
+  if (db.ricette.some(r => r.immagine === percorso || r.trascrizione?.immagini?.includes(percorso))) return;
+  try {
+    const { sha } = await gh(`/contents/${percorso}`);
+    await gh(`/contents/${percorso}`, { method: 'DELETE', body: JSON.stringify({ message: 'Foto non più usata', sha }) });
+  } catch { /* non importa */ }
+}
+
 /* ================= Modulo ================= */
 
 function vistaModulo(modo, id) {
@@ -636,9 +686,43 @@ function vistaModulo(modo, id) {
       <label>È una variante di
         <select name="baseId">${opz('', 'No, è una ricetta a sé', r.baseId || '')}${altre.map(x => opz(x.id, x.titolo, r.baseId || '')).join('')}</select></label>
       <label>Link alla ricetta originale<input name="fonte" type="url" inputmode="url" value="${esc(r.fonte)}" placeholder="https://…"></label>
-      <label>Link a una foto<input name="immagine" value="${esc(r.immagine)}" placeholder="https://…"></label>
+      <div class="campo-foto">
+        <span class="etichetta-campo">Foto di copertina</span>
+        <div class="anteprima-foto" id="anteprima-foto">${srcImmagine(r.immagine) ? `<img src="${esc(srcImmagine(r.immagine))}" alt="">` : '<span class="senza-foto">Nessuna foto</span>'}</div>
+        <div class="azioni-foto">
+          <label class="bottone secondario">${ICO.foto}<span id="testo-scegli">${r.immagine ? 'Cambia foto' : 'Scegli una foto'}</span><input type="file" accept="image/*" id="file-foto" hidden></label>
+          <button type="button" class="bottone secondario" id="togli-foto" ${r.immagine ? '' : 'hidden'}>Togli la foto</button>
+        </div>
+        <details class="avanzate">
+          <summary>Oppure incolla il link di una foto</summary>
+          <input name="immagine" value="${esc(r.immagine)}" placeholder="https://…" aria-label="Link di una foto">
+        </details>
+      </div>
       <button class="bottone" type="submit">Salva la ricetta</button>
     </form>`;
+
+  let nuovaFoto = null;
+  const anteprima = $('#anteprima-foto');
+  const campoLink = $('[name=immagine]');
+  $('#file-foto').onchange = async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      nuovaFoto = await riduciFoto(file);
+      anteprima.innerHTML = `<img src="${URL.createObjectURL(nuovaFoto)}" alt="">`;
+      anima($('img', anteprima), { opacity: [0, 1], transform: ['scale(.97)', 'none'] }, { duration: 0.3 });
+      campoLink.value = '';
+      $('#togli-foto').hidden = false;
+      $('#testo-scegli').textContent = 'Cambia foto';
+    } catch (err) { toast(err.message, true); }
+  };
+  $('#togli-foto').onclick = () => {
+    nuovaFoto = null;
+    campoLink.value = '';
+    anteprima.innerHTML = '<span class="senza-foto">Nessuna foto</span>';
+    $('#togli-foto').hidden = true;
+    $('#testo-scegli').textContent = 'Scegli una foto';
+  };
 
   $('#modulo').onsubmit = e => {
     e.preventDefault();
@@ -656,6 +740,8 @@ function vistaModulo(modo, id) {
     };
     const btn = e.target.querySelector('[type=submit]');
     conAttesa(btn, async () => {
+      const fotoPrima = r.id ? (trova(r.id)?.immagine || '') : '';
+      if (nuovaFoto) dati.immagine = await caricaFoto(nuovaFoto, dati.titolo);
       const idSalvato = await salva(d => {
         const esistente = r.id && d.ricette.find(x => x.id === r.id);
         if (esistente) { Object.assign(esistente, dati); return esistente.id; }
@@ -664,6 +750,7 @@ function vistaModulo(modo, id) {
         return nuova.id;
       }, `${r.id ? 'Modificata' : 'Aggiunta'}: ${dati.titolo}`);
       toast('Ricetta salvata');
+      if (fotoPrima && fotoPrima !== dati.immagine) eliminaFotoOrfana(fotoPrima);
       location.hash = `#/r/${idSalvato}`;
     });
   };
