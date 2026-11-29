@@ -100,7 +100,6 @@
       "modificata": "2026-11-29T15:10:19.987Z"
     },
     {
-      "id": "mx1zba8picpu",
       "titolo": "Mugcake in 1 minuto",
       "categoria": "Dolci",
       "tag": [
@@ -117,12 +116,14 @@
       "ingredienti": "3 cucchiai di Farina\n1 cucchiaio di eritritolo\n1 cucchiaio di cacao\n1 cucchiaino di lievito\n1,5 cucchiaio di olio\n5 cucchiai di latte",
       "procedimento": "Unite tutti gli ingredienti in una ciotola, mescolate e cuocete in microonde per 1-2 minuti al massimo.\nAggiungete zucchero a velo e gustate.",
       "note": "✨ Trascritta in automatico: controlla che quantità e passaggi siano giusti.\n\nPer una colazione semplice, sana e veloce. Senza bilancia e senza uova.",
-      "stato": "da-catalogare",
+      "stato": "da-provare",
       "voto": 0,
       "ideale": false,
       "baseId": null,
+      "id": "mx1zba8picpu",
       "creata": "2026-11-29T15:13:05.000Z",
-      "origine": "telegram-screenshot"
+      "origine": "telegram-screenshot",
+      "modificata": "2026-11-29T15:13:38.214Z"
     }
   ]
 }
