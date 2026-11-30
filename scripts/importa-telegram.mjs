@@ -286,6 +286,10 @@ const FINESTRA_RAFFICA = 5 * 60;  // screenshot dello stesso mittente a meno di 
 const FINESTRA_DIDASCALIA = 3 * 60;
 const ATTESA_RAFFICA = 2 * 60;    // se l'ultimo screenshot è di meno di 2 minuti fa, forse ne stanno arrivando altri
 
+// Messaggio "separè": chiude la ricetta in corso (gli screenshot prima vanno insieme, quelli dopo sono un'altra ricetta)
+const SEPARATORI = new Set(['fine', 'finito', 'finita', 'stop', 'basta', '---', '--', '—', '✅', '✔', '✔️', '🔚', '/fine']);
+const eSeparatore = t => SEPARATORI.has(String(t || '').trim().toLowerCase().replace(/@\w+$/, '').replace(/[.!]+$/, ''));
+
 function raggruppa(aggiornamenti) {
   const unita = [];
   for (const u of aggiornamenti) {
@@ -293,13 +297,18 @@ function raggruppa(aggiornamenti) {
     if (!m) continue;
     if (CHAT && String(m.chat.id) !== CHAT) continue;
     const testo = m.text || m.caption || '';
-    if (testo.startsWith('/')) continue; // comandi al bot
     const foto = m.photo?.length ? fotoMigliore(m.photo)
       : m.document?.mime_type?.startsWith('image/') ? m.document : null; // anche immagini inviate "come file"
+    if (!foto && eSeparatore(testo)) {
+      const ultima = unita.at(-1);
+      if (ultima) ultima.chiusa = true;
+      continue;
+    }
+    if (testo.startsWith('/')) continue; // altri comandi al bot
     const conLink = estraiLink(m).link.length > 0;
     const mittente = `${m.chat.id}:${m.from?.id ?? m.sender_chat?.id ?? ''}`;
     const prec = unita.at(-1);
-    const vicino = (sec) => prec && prec.mittente === mittente && !prec.conLink && !conLink && m.date - prec.ultimo <= sec;
+    const vicino = (sec) => prec && !prec.chiusa && prec.mittente === mittente && !prec.conLink && !conLink && m.date - prec.ultimo <= sec;
 
     let x = null;
     if (m.media_group_id && prec?.album === m.media_group_id) x = prec;                       // stesso album
@@ -344,6 +353,8 @@ if (LINK) {
     process.exit(0);
   }
   const io = await tg('getMe');
+  // Il comando /fine compare nel menu del bot nel gruppo (basta toccare "/")
+  await tg('setMyCommands', { commands: [{ command: 'fine', description: 'Chiude la ricetta: gli screenshot mandati prima vanno insieme' }] }).catch(() => {});
   console.log(`Bot collegato: @${io.username} (legge i messaggi dei gruppi: ${io.can_read_all_group_messages ? 'sì' : 'NO, disattiva la privacy con /setprivacy'})`);
   console.log(`Trascrizione con AI: ${aiDisponibile ? 'attiva' : 'non configurata (manca GEMINI_API_KEY)'}`);
 
@@ -359,7 +370,7 @@ if (LINK) {
   for (let attese = 0; attese < 2 && aggiornamenti.length; attese++) {
     const ultima = raggruppa(aggiornamenti).at(-1);
     const eta = Math.floor(Date.now() / 1000) - (ultima?.ultimo ?? 0);
-    if (!ultima?.foto.length || eta >= ATTESA_RAFFICA) break;
+    if (!ultima?.foto.length || ultima.chiusa || eta >= ATTESA_RAFFICA) break; // chiusa con "fine": niente da aspettare
     const sec = ATTESA_RAFFICA - eta + 5;
     console.log(`  … Gli ultimi screenshot sono di ${eta} secondi fa: aspetto ${sec} secondi nel caso ne arrivino altri`);
     await new Promise(r => setTimeout(r, sec * 1000));

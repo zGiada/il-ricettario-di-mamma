@@ -9,6 +9,8 @@ Gira gratis su **GitHub Pages**, salva i dati nella repo (`data/ricette.json`) e
 - Scheda ricetta: foto, ingredienti, procedimento, tempi, note, voto, link all'originale
 - **Versione ideale ⭐** e **varianti** collegate a una ricetta base
 - **Telegram → app**: ogni ora una GitHub Action legge i nuovi messaggi del gruppo, e il pulsante **⬇ Telegram** in alto lo fa subito. Con un link estrae titolo, foto, ingredienti e procedimento dal sito; con uno **screenshot** lo trascrive in una ricetta vera (con Gemini, vedi sotto). Tutto arriva in "Da catalogare", con la categoria già suggerita.
+- **Più screenshot per ricetta**: gli screenshot mandati di fila vengono letti insieme. Per separare con sicurezza due ricette, dopo gli screenshot di una basta scrivere nel gruppo **fine** (oppure `/fine`, `---` o ✅)
+- **Doppioni**: stesso screenshot o stesso link vengono saltati; le ricette molto simili a una esistente vengono segnalate con "Forse ce l'hai già"
 - **+ Aggiungi**: incolli il link di una ricetta e viene letta e aggiunta in automatico (circa un minuto), oppure la scrivi a mano
 - **Condividi → Ricette** (Android): da Chrome o Telegram, "Condividi" → "Ricette" apre l'aggiunta da link già compilata
 - Si installa sul telefono come un'app e si apre anche offline (in sola lettura)
