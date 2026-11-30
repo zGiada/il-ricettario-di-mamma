@@ -13,7 +13,8 @@
 
 import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises';
 import { estraiRicetta, indovinaCategoria, titoloDaUrl, normalizzaUrl } from './estrai-ricetta.mjs';
-import { aiDisponibile, leggiRicettaConAI } from './gemini.mjs';
+import { aiDisponibile, leggiRicettaConAI, leggiRicetteConAI } from './gemini.mjs';
+import { cercaDoppione } from './doppioni.mjs';
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN?.trim();
 const CHAT = process.env.TELEGRAM_CHAT_ID?.trim();
@@ -96,11 +97,13 @@ async function salvaFoto({ buffer, ext }, id, n = 0) {
 
 const db = await leggiJson(FILE_DATI, { versione: 1, categorie: [], ricette: [] });
 const linkNoti = new Set(db.ricette.map(r => normalizzaUrl(r.fonte)).filter(Boolean));
+// Ogni foto di Telegram ha un identificativo che resta uguale anche se viene inoltrata di nuovo
+const fotoNote = new Set(db.ricette.flatMap(r => r.fotoTelegram || []));
 
 function ricettaVuota(campi = {}) {
   return {
     id: nuovoId(), titolo: '', categoria: '', tag: [], fonte: '', immagine: '', tempo: '', porzioni: '',
-    ingredienti: '', procedimento: '', note: '', stato: 'da-catalogare', voto: 0, ideale: false, baseId: null,
+    ingredienti: '', procedimento: '', note: '', stato: 'da-catalogare', ideale: false, baseId: null,
     creata: new Date().toISOString(), ...campi,
   };
 }
@@ -159,27 +162,37 @@ async function daLink(url, { nota = '', foto = null, origine, quando, id } = {})
     }
   }
 
-  if (!r.immagine && foto) r.immagine = await salvaFoto(await scaricaFile(foto), r.id);
+  if (!r.immagine && foto) {
+    r.immagine = await salvaFoto(await scaricaFile(foto), r.id);
+    r.fotoTelegram = [foto.file_unique_id].filter(Boolean);
+  }
   return r;
 }
 
-/** Ricetta da screenshot e/o testo: trascritta dall'AI; se non si può, salvo foto e testo così come sono. */
+/**
+ * Ricette da uno o più screenshot (e/o testo): Gemini unisce le pagine della stessa ricetta
+ * e separa i piatti diversi. Se Gemini non risponde, gli screenshot restano "in attesa".
+ * Restituisce un array di ricette.
+ */
 async function daFotoOTesto({ foto = [], testo = '', quando }) {
   const immagini = [];
-  for (const f of foto.slice(0, 6)) immagini.push(await scaricaFile(f));
+  for (const f of foto.slice(0, 10)) immagini.push({ ...(await scaricaFile(f)), id: f.file_unique_id });
+  const idsFoto = immagini.map(im => im.id).filter(Boolean);
 
   let inAttesa = false;
   if (aiDisponibile && (immagini.length || testo.length > 150)) {
     try {
-      const ai = await leggiRicettaConAI({ immagini, testo, categorie: db.categorie });
-      if (ai?.e_ricetta) {
-        console.log(`  ✨ Trascritta con l'AI${immagini.length ? ` da ${immagini.length} immagin${immagini.length === 1 ? 'e' : 'i'}` : ''}`);
-        return ricettaVuota({
+      const ricette = await leggiRicetteConAI({ immagini, testo, categorie: db.categorie });
+      if (ricette?.length) {
+        console.log(`  ✨ ${ricette.length === 1 ? 'Trascritta 1 ricetta' : `Trascritte ${ricette.length} ricette`}${immagini.length ? ` da ${immagini.length} immagin${immagini.length === 1 ? 'e' : 'i'}` : ''}`);
+        return ricette.map((ai, n) => ricettaVuota({
           ...campiDaAI(ai),
           note: [AVVISO_AI, ai.note].filter(Boolean).join('\n\n'),
           origine: immagini.length ? 'telegram-screenshot' : 'telegram',
           creata: quando,
-        });
+          // le foto usate per questa ricetta (se Gemini non lo dice: tutte alla prima)
+          fotoTelegram: ai.immagini.length ? ai.immagini.map(i => immagini[i]?.id).filter(Boolean) : (n === 0 ? idsFoto : []),
+        }));
       }
       console.log('  · L\'AI non ha trovato una ricetta: salvo il messaggio così com\'è');
     } catch (e) {
@@ -188,29 +201,23 @@ async function daFotoOTesto({ foto = [], testo = '', quando }) {
     }
   }
 
-  if (inAttesa) {
-    const r = ricettaVuota({
-      titolo: primaRiga(testo) || 'Screenshot in attesa di trascrizione',
-      note: [AVVISO_ATTESA, testo.trim()].filter(Boolean).join('\n\n'),
-      origine: 'telegram-screenshot',
-      creata: quando,
-    });
-    const percorsi = [];
-    for (const [i, im] of immagini.entries()) percorsi.push(await salvaFoto(im, r.id, i));
-    r.immagine = percorsi[0];
-    r.trascrizione = { immagini: percorsi, testo, tentativi: 1 };
-    console.log('  ⏳ Salvato in attesa: riproverò a trascriverlo alla prossima importazione');
-    return r;
-  }
-
   const r = ricettaVuota({
-    titolo: primaRiga(testo) || (immagini.length ? 'Ricetta da Telegram (foto)' : 'Ricetta da Telegram'),
-    note: testo.trim(),
-    origine: 'telegram',
+    titolo: primaRiga(testo) || (inAttesa ? 'Screenshot in attesa di trascrizione' : immagini.length ? 'Ricetta da Telegram (foto)' : 'Ricetta da Telegram'),
+    note: [inAttesa && AVVISO_ATTESA, testo.trim()].filter(Boolean).join('\n\n'),
+    origine: immagini.length ? 'telegram-screenshot' : 'telegram',
     creata: quando,
+    fotoTelegram: idsFoto,
   });
-  if (immagini.length) r.immagine = await salvaFoto(immagini[0], r.id);
-  return r;
+  if (immagini.length) {
+    const percorsi = [];
+    for (const [i, im] of (inAttesa ? immagini : immagini.slice(0, 1)).entries()) percorsi.push(await salvaFoto(im, r.id, i));
+    r.immagine = percorsi[0];
+    if (inAttesa) {
+      r.trascrizione = { immagini: percorsi, testo, tentativi: 1 };
+      console.log('  ⏳ Salvato in attesa: riproverò a trascriverlo alla prossima importazione');
+    }
+  }
+  return [r];
 }
 
 /** Riprova a trascrivere gli screenshot rimasti in attesa. Restituisce quante ricette ha cambiato. */
@@ -226,16 +233,20 @@ async function riprovaTrascrizioni() {
         const ext = p.split('.').pop();
         immagini.push({ buffer: await readFile(p), mime: { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[ext] || 'image/jpeg' });
       }
-      const ai = await leggiRicettaConAI({ immagini, testo: t.testo || '', categorie: db.categorie });
-      if (ai?.e_ricetta) {
+      const ricette = await leggiRicetteConAI({ immagini, testo: t.testo || '', categorie: db.categorie });
+      if (ricette?.length) {
+        const [prima, ...altre] = ricette;
         // tolgo la foto solo se era lo screenshot stesso (non una copertina scelta a mano nel frattempo)
-        Object.assign(r, campiDaAI(ai), {
+        Object.assign(r, campiDaAI(prima), {
           immagine: t.immagini.includes(r.immagine) ? '' : r.immagine,
-          note: [AVVISO_AI, ai.note].filter(Boolean).join('\n\n'),
+          note: [AVVISO_AI, prima.note].filter(Boolean).join('\n\n'),
         });
         delete r.trascrizione;
+        for (const ai of altre) {
+          db.ricette.push(ricettaVuota({ ...campiDaAI(ai), note: [AVVISO_AI, ai.note].filter(Boolean).join('\n\n'), origine: 'telegram-screenshot', creata: r.creata }));
+        }
         for (const p of t.immagini) await unlink(p).catch(() => {});
-        console.log(`  ✨ Trascritta ora: ${r.titolo}`);
+        console.log(`  ✨ Trascritta ora: ${ricette.map(x => x.titolo).join(', ')}`);
       } else {
         delete r.trascrizione;
         r.note = String(r.note || '').replace(AVVISO_ATTESA, '').trim();
@@ -253,6 +264,60 @@ async function riprovaTrascrizioni() {
     }
   }
   return cambiate;
+}
+
+/** Segna come "possibile doppione" le ricette nuove molto simili a una già presente (o a un'altra appena arrivata). */
+function segnaDoppioni(nuove) {
+  const confronto = [...db.ricette];
+  for (const r of nuove) {
+    if (!r.ingredienti && !r.titolo) continue;
+    const trovato = cercaDoppione(r, confronto);
+    if (trovato) {
+      r.doppioneDi = trovato.ricetta.id;
+      console.log(`  ⚑ "${r.titolo}" sembra uguale a "${trovato.ricetta.titolo}" (${Math.round(trovato.punteggio * 100)}%): la segnalo nell'app`);
+    }
+    confronto.push(r);
+  }
+}
+
+/* ---------------- Telegram: raggruppo i messaggi ---------------- */
+
+const FINESTRA_RAFFICA = 5 * 60;  // screenshot dello stesso mittente a meno di 5 minuti l'uno dall'altro = stessa raffica
+const FINESTRA_DIDASCALIA = 3 * 60;
+const ATTESA_RAFFICA = 2 * 60;    // se l'ultimo screenshot è di meno di 2 minuti fa, forse ne stanno arrivando altri
+
+function raggruppa(aggiornamenti) {
+  const unita = [];
+  for (const u of aggiornamenti) {
+    const m = u.message || u.channel_post;
+    if (!m) continue;
+    if (CHAT && String(m.chat.id) !== CHAT) continue;
+    const testo = m.text || m.caption || '';
+    if (testo.startsWith('/')) continue; // comandi al bot
+    const foto = m.photo?.length ? fotoMigliore(m.photo)
+      : m.document?.mime_type?.startsWith('image/') ? m.document : null; // anche immagini inviate "come file"
+    const conLink = estraiLink(m).link.length > 0;
+    const mittente = `${m.chat.id}:${m.from?.id ?? m.sender_chat?.id ?? ''}`;
+    const prec = unita.at(-1);
+    const vicino = (sec) => prec && prec.mittente === mittente && !prec.conLink && !conLink && m.date - prec.ultimo <= sec;
+
+    let x = null;
+    if (m.media_group_id && prec?.album === m.media_group_id) x = prec;                       // stesso album
+    else if (foto && vicino(FINESTRA_RAFFICA) && prec.foto.length && prec.foto.length < 10) x = prec;  // altro screenshot della raffica
+    else if (foto && vicino(FINESTRA_DIDASCALIA) && !prec.foto.length && prec.testo.length <= 200) x = prec; // titolo scritto prima degli screenshot
+    else if (!foto && testo && vicino(FINESTRA_DIDASCALIA) && prec.foto.length && testo.length <= 200) x = prec; // titolo scritto dopo
+
+    if (!x) {
+      x = { messaggi: [], testo: '', foto: [], quando: new Date(m.date * 1000).toISOString(), mittente, conLink, album: m.media_group_id, primoUpdate: u.update_id, ultimo: m.date };
+      unita.push(x);
+    }
+    x.messaggi.push(m);
+    x.ultimo = m.date;
+    x.album ||= m.media_group_id;
+    if (foto) x.foto.push(foto);
+    if (testo) x.testo = [x.testo, testo].filter(Boolean).join('\n\n');
+  }
+  return unita;
 }
 
 /* ---------------- Esecuzione ---------------- */
@@ -283,11 +348,23 @@ if (LINK) {
   console.log(`Trascrizione con AI: ${aiDisponibile ? 'attiva' : 'non configurata (manca GEMINI_API_KEY)'}`);
 
   stato = await leggiJson(FILE_STATO, { offset: 0 });
-  const aggiornamenti = await tg('getUpdates', {
+  const leggiAggiornamenti = () => tg('getUpdates', {
     offset: stato.offset || 0,
     timeout: 0,
     allowed_updates: ['message', 'channel_post'],
   });
+  let aggiornamenti = await leggiAggiornamenti();
+
+  // Se gli ultimi screenshot sono appena arrivati, aspetto un po': forse ne stanno arrivando altri della stessa ricetta
+  for (let attese = 0; attese < 2 && aggiornamenti.length; attese++) {
+    const ultima = raggruppa(aggiornamenti).at(-1);
+    const eta = Math.floor(Date.now() / 1000) - (ultima?.ultimo ?? 0);
+    if (!ultima?.foto.length || eta >= ATTESA_RAFFICA) break;
+    const sec = ATTESA_RAFFICA - eta + 5;
+    console.log(`  … Gli ultimi screenshot sono di ${eta} secondi fa: aspetto ${sec} secondi nel caso ne arrivino altri`);
+    await new Promise(r => setTimeout(r, sec * 1000));
+    aggiornamenti = await leggiAggiornamenti();
+  }
 
   if (!aggiornamenti.length) {
     console.log('Nessun messaggio nuovo. Il bot vede solo i messaggi arrivati dopo il suo ingresso nel gruppo.');
@@ -300,29 +377,8 @@ if (LINK) {
   for (const u of aggiornamenti) { const c = (u.message || u.channel_post)?.chat; if (c) chat.set(c.id, c.title || c.first_name || c.type); }
   console.log(`Messaggi ricevuti: ${aggiornamenti.length}, da: ${[...chat].map(([id, t]) => `${t} (id ${id})`).join(', ')}`);
 
-  // Raggruppo i messaggi: un album di foto (anche con didascalia) = una sola ricetta
-  const unita = [];
-  const album = new Map();
-  for (const u of aggiornamenti) {
-    const m = u.message || u.channel_post;
-    if (!m) continue;
-    if (CHAT && String(m.chat.id) !== CHAT) continue;
-    const testo = m.text || m.caption || '';
-    if (testo.startsWith('/')) continue; // comandi al bot
-    const foto = m.photo?.length ? fotoMigliore(m.photo)
-      : m.document?.mime_type?.startsWith('image/') ? m.document : null; // anche immagini inviate "come file"
-    const quando = new Date(m.date * 1000).toISOString();
-
-    let x = m.media_group_id && album.get(m.media_group_id);
-    if (!x) {
-      x = { messaggi: [], testo: '', foto: [], quando };
-      unita.push(x);
-      if (m.media_group_id) album.set(m.media_group_id, x);
-    }
-    x.messaggi.push(m);
-    if (foto) x.foto.push(foto);
-    if (testo) x.testo = [x.testo, testo].filter(Boolean).join('\n\n');
-  }
+  // Raggruppo i messaggi: album, raffiche di screenshot e titolo scritto a parte = una sola unità
+  const unita = raggruppa(aggiornamenti);
 
   for (const x of unita) {
     try {
@@ -346,7 +402,14 @@ if (LINK) {
           linkNoti.add(l);
         }
       } else if (x.foto.length || x.testo.trim()) {
-        aggiunte.push(await daFotoOTesto(x));
+        // scarto le foto già importate in passato (stesso file inoltrato di nuovo)
+        const fotoNuove = x.foto.filter(f => !f.file_unique_id || !fotoNote.has(f.file_unique_id));
+        if (x.foto.length && !fotoNuove.length) {
+          console.log(`  = ${x.foto.length === 1 ? 'Questo screenshot è già' : 'Questi screenshot sono già'} nel ricettario`);
+          continue;
+        }
+        fotoNuove.forEach(f => f.file_unique_id && fotoNote.add(f.file_unique_id));
+        aggiunte.push(...await daFotoOTesto({ ...x, foto: fotoNuove }));
       }
     } catch (e) {
       console.log(`  ⚠ Messaggio ${x.messaggi[0].message_id} saltato: ${e.message}`);
@@ -357,6 +420,7 @@ if (LINK) {
   modificate = await riprovaTrascrizioni();
 }
 
+segnaDoppioni(aggiunte);
 db.ricette.push(...aggiunte);
 if (aggiunte.length || modificate) await writeFile(FILE_DATI, JSON.stringify(db, null, 2) + '\n');
 if (stato) await writeFile(FILE_STATO, JSON.stringify(stato, null, 2) + '\n');

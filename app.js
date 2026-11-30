@@ -301,7 +301,9 @@ function cercaRicette(q) {
 function scheda(r, { conCategoria = false } = {}) {
   const img = srcImmagine(r.immagine);
   const base = r.baseId && trova(r.baseId);
+  const doppia = r.doppioneDi && trova(r.doppioneDi);
   const sotto = [
+    doppia && 'forse ce l\'hai già',
     conCategoria && (r.categoria || 'Senza categoria'),
     base && `variante di ${base.titolo}`,
     !conCategoria && !base && r.tag.slice(0, 3).join(', '),
@@ -410,6 +412,7 @@ function vistaRicetta(id) {
   const varianti = db.ricette.filter(x => x.baseId === r.id).sort(titoloOrdine);
   const fonte = urlSicuro(r.fonte);
   const mod = cfg.puoModificare;
+  const doppione = r.doppioneDi && trova(r.doppioneDi);
   const info = [
     r.tempo && `<span>${ICO.orologio}${esc(r.tempo)}</span>`,
     r.porzioni && `<span>${ICO.persone}${esc(r.porzioni)}</span>`,
@@ -425,6 +428,16 @@ function vistaRicetta(id) {
     <h2 class="titolo-ricetta">${r.ideale ? '<span class="stella">★</span> ' : ''}${esc(r.titolo || 'Senza titolo')}</h2>
     ${r.ideale ? '<p class="piccolo">La mia versione</p>' : ''}
     ${base ? `<p class="variante-di">Variante di <a href="#/r/${esc(base.id)}">${esc(base.titolo)}</a></p>` : ''}
+
+    ${doppione && mod ? `
+      <section class="riquadro doppione">
+        <h3>Forse ce l'hai già</h3>
+        <p>Sembra uguale a <a href="#/r/${esc(doppione.id)}">${esc(doppione.titolo)}</a>${doppione.categoria ? ` (${esc(doppione.categoria)})` : ''}.</p>
+        <div class="scelte-doppione">
+          <button class="bottone pericolo" id="elimina-doppione">Elimina questa</button>
+          <button class="bottone secondario" id="tieni-entrambe">Tienile entrambe</button>
+        </div>
+      </section>` : ''}
 
     ${r.stato === 'da-catalogare' && mod ? `
       <section class="riquadro catalogo">
@@ -498,6 +511,27 @@ function vistaRicetta(id) {
     else vistaRicetta(id);
   }));
 
+  const tieni = $('#tieni-entrambe');
+  if (tieni) tieni.onclick = () => conAttesa(tieni, async () => {
+    await salva(d => {
+      const x = d.ricette.find(y => y.id === id);
+      if (x) { x.nonDoppioneDi = [...new Set([...(x.nonDoppioneDi || []), x.doppioneDi])]; delete x.doppioneDi; }
+    }, `Non è un doppione: ${r.titolo}`);
+    toast('Le tieni entrambe');
+    vistaRicetta(id);
+  });
+  const eliminaDop = $('#elimina-doppione');
+  if (eliminaDop) eliminaDop.onclick = () => conAttesa(eliminaDop, async () => {
+    const foto = r.immagine;
+    await salva(d => {
+      d.ricette = d.ricette.filter(x => x.id !== id);
+      d.ricette.forEach(x => { if (x.baseId === id) x.baseId = null; });
+    }, `Eliminato doppione: ${r.titolo}`);
+    eliminaFotoOrfana(foto);
+    toast('Doppione eliminato');
+    location.hash = ultimaLista === `#/r/${id}` ? '#/' : ultimaLista;
+  });
+
   const ideale = $('#ideale');
   if (ideale) ideale.onclick = () => conAttesa(ideale, async () => {
     await salva(d => { const x = d.ricette.find(y => y.id === id); if (x) x.ideale = true; }, `Versione ideale: ${r.titolo}`);
@@ -513,6 +547,7 @@ function vistaRicetta(id) {
         d.ricette = d.ricette.filter(x => x.id !== id);
         d.ricette.forEach(x => { if (x.baseId === id) x.baseId = null; });
       }, `Eliminata: ${r.titolo}`);
+      eliminaFotoOrfana(r.immagine);
       toast('Ricetta eliminata');
       location.hash = ultimaLista;
     });

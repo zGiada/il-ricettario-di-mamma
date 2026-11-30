@@ -345,3 +345,10 @@ select {
 .azioni-foto .bottone[hidden] { display: none; }
 .campo-foto .avanzate summary { font-size: .92rem; }
 .azioni-foto label.bottone { display: flex; font-size: 1.0625rem; font-weight: 600; }
+
+/* ---------- Possibile doppione ---------- */
+.doppione { box-shadow: inset 0 0 0 2px #E2B07A; background: #FFF7EE; }
+.doppione h3 { color: #7A4A1E; }
+.doppione p { margin: 0 0 4px; }
+.scelte-doppione { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
+.scelte-doppione .bottone { margin-top: 8px; }
