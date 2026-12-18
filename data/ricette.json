@@ -256,6 +256,32 @@
       ],
       "preferita": false,
       "modificata": "2026-12-18T12:43:00.296Z"
+    },
+    {
+      "id": "mxszpka7uzvl",
+      "titolo": "Torta salata di patate con speck e formaggio",
+      "categoria": "Antipasti",
+      "tag": [
+        "torta salata",
+        "patate",
+        "speck",
+        "forno"
+      ],
+      "fonte": "",
+      "immagine": "",
+      "tempo": "15 min",
+      "porzioni": "",
+      "ingredienti": "5 patate medie a pasta gialla\nsale\nnoce moscata\nolio extravergine d'oliva\n150 g di speck\n100 g di formaggio tipo fontina\n1 cipolla\n2 uova\nun po' di latte\ngrana grattugiato",
+      "procedimento": "Sbollentare 5 patate medie a pasta gialla, poi schiacciarle con uno schiacciapatate.\nMettere le patate schiacciate in una padella o teglia oleata precedentemente.\nVersare del sale, della noce moscata e un po' d'olio.\nCuocere in forno a 200°C ventilato per 7-8 minuti.\nDisporre sulla superficie 150g di speck, 100g di formaggio tipo fontina, 1 cipolla a fette e 2 uova sbattute con un po' di latte e grana grattugiato a piacere.\nMettere in forno per altri 7-8 minuti fino a doratura.",
+      "note": "✨ Trascritta in automatico: controlla che quantità e passaggi siano giusti.",
+      "stato": "da-catalogare",
+      "ideale": false,
+      "baseId": null,
+      "creata": "2026-12-18T12:51:42.000Z",
+      "origine": "telegram-screenshot",
+      "fotoTelegram": [
+        "AQAD7xBrGwEtKFF-"
+      ]
     }
   ]
 }
