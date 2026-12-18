@@ -228,7 +228,6 @@
       "modificata": "2026-11-29T15:59:44.593Z"
     },
     {
-      "id": "mxszaacrmlju",
       "titolo": "Coppette di noci con cioccolato e datteri",
       "categoria": "Dolci",
       "tag": [
@@ -245,14 +244,18 @@
       "ingredienti": "9 datteri medjool grandi, con gusci\n150 g di cioccolato fondente, fuso\nnoci miste - noci, mandorle, pistacchi, anacardi e noci pecan",
       "procedimento": "Prendi un dattero con guscio e schaccialo in ogni tazza di una forma in silicone da 9 tazze.\nMetti un po' di cioccolato fuso sulla base.\nAggiungi le noci e lascia riposare per 30 minuti fino a quando non si sono sciolto.\nToglili e goditi!",
       "note": "✨ Trascritta in automatico: controlla che quantità e passaggi siano giusti.\n\nSolo 3 ingredienti e nessun cottura!",
-      "stato": "da-catalogare",
+      "stato": "catalogata",
+      "voto": 0,
       "ideale": false,
       "baseId": null,
+      "id": "mxszaacrmlju",
       "creata": "2026-12-18T12:40:14.000Z",
       "origine": "telegram-screenshot",
       "fotoTelegram": [
         "AQADwRFrG2yXKVF-"
-      ]
+      ],
+      "preferita": false,
+      "modificata": "2026-12-18T12:43:00.296Z"
     }
   ]
 }
