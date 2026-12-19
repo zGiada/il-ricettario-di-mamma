@@ -285,6 +285,43 @@
       ],
       "preferita": false,
       "modificata": "2026-12-18T12:57:02.596Z"
+    },
+    {
+      "id": "mxuz9v84jzpc",
+      "titolo": "Instagram",
+      "categoria": "",
+      "tag": [],
+      "fonte": "https://www.instagram.com/p/DhIkDOaI06D/?img_index=6&hvrq=MTlzMTljbHN5NXJyNQ==",
+      "immagine": "",
+      "tempo": "",
+      "porzioni": "",
+      "ingredienti": "",
+      "procedimento": "",
+      "note": "",
+      "stato": "da-catalogare",
+      "ideale": false,
+      "baseId": null,
+      "creata": "2026-12-19T18:57:48.000Z",
+      "origine": "telegram"
+    },
+    {
+      "id": "mxuz9vf5vduu",
+      "titolo": "Instagram",
+      "categoria": "",
+      "tag": [],
+      "fonte": "https://instagram.com/p/DhIkDOaI06D?hvrq=MTlzMTljbHN5NXJyNQ==&img_index=6",
+      "immagine": "",
+      "tempo": "",
+      "porzioni": "",
+      "ingredienti": "",
+      "procedimento": "",
+      "note": "",
+      "stato": "da-catalogare",
+      "ideale": false,
+      "baseId": null,
+      "creata": "2026-12-19T18:57:48.000Z",
+      "origine": "telegram",
+      "doppioneDi": "mxuz9v84jzpc"
     }
   ]
 }
